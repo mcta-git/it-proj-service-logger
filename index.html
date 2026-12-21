@@ -521,7 +521,7 @@
 
         <div class="field">
           <label>Serial No (From Barcode)</label>
-          <input type="text" id="regSerialNo" readonly placeholder="Scan device barcode above...">
+          <input type="text" id="regSerialNo" placeholder="Scan or type serial number...">
         </div>
 
         <div class="room-btn-row">
@@ -745,29 +745,29 @@
       isProcessingBarcode = false;
       const readerEl = document.getElementById('barcodeReader');
       readerEl.style.display = 'block';
-      showRegStatus('Point camera at the new projector barcode...', 'info');
+      showRegStatus('Hold barcode steady inside the box...', 'info');
 
-      barcodeScanner = new Html5Qrcode('barcodeReader');
+      barcodeScanner = new Html5Qrcode('barcodeReader', {
+        experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+      });
+
       barcodeScanner.start(
         { facingMode: 'environment' },
         {
-          fps: 10,
-          qrbox: { width: 260, height: 140 },
+          fps: 15,
+          qrbox: (viewfinderWidth, viewfinderHeight) => ({
+            width: Math.min(300, Math.floor(viewfinderWidth * 0.88)),
+            height: Math.min(130, Math.floor(viewfinderHeight * 0.45))
+          }),
           formatsToSupport: [
             Html5QrcodeSupportedFormats.CODE_128,
             Html5QrcodeSupportedFormats.CODE_39,
-            Html5QrcodeSupportedFormats.CODE_93,
-            Html5QrcodeSupportedFormats.EAN_13,
-            Html5QrcodeSupportedFormats.EAN_8,
-            Html5QrcodeSupportedFormats.UPC_A,
-            Html5QrcodeSupportedFormats.UPC_E,
-            Html5QrcodeSupportedFormats.ITF,
             Html5QrcodeSupportedFormats.QR_CODE
           ]
         },
         onBarcodeSuccess
       ).catch(err => {
-        showRegStatus('Camera permission required for barcode scanning: ' + err, 'error');
+        showRegStatus('Camera error (you can still type Serial No below): ' + err, 'error');
       });
     }
 
