@@ -20,8 +20,29 @@
     button { width: 100%; padding: 12px; background: #2563eb; color: #fff; border: none; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; margin-top: 8px; }
     button:disabled { background: #93c5fd; cursor: not-allowed; }
     .btn-secondary { background: #4b5563; margin-bottom: 12px; }
-    .btn-native-scan { background: #0284c7; margin-top: 0; margin-bottom: 14px; display: none; }
+
+    /* Top Row: Scan Projector QR (3 parts) + Register (1 part) */
+    .top-action-row {
+      display: grid;
+      grid-template-columns: 3fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .btn-native-scan {
+      background: #0284c7;
+      margin-top: 0;
+      padding: 12px 8px;
+      font-size: 0.95rem;
+    }
     .btn-native-scan:hover { background: #0369a1; }
+    .btn-register {
+      background: #7c3aed;
+      margin-top: 0;
+      padding: 12px 6px;
+      font-size: 0.9rem;
+      white-space: nowrap;
+    }
+    .btn-register:hover { background: #6d28d9; }
 
     /* Asset Name + Manual Button Row */
     .asset-input-row {
@@ -136,6 +157,25 @@
     .modal-close-btn:hover {
       background: #15803d;
     }
+
+    /* Barcode Scanner Container inside Register Modal */
+    #barcodeReader {
+      width: 100%;
+      border-radius: 10px;
+      overflow: hidden;
+      margin-bottom: 12px;
+      background: #0f172a;
+    }
+    .reg-status {
+      padding: 9px 10px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      margin-bottom: 12px;
+      display: none;
+    }
+    .reg-status.info { background: #e0f2fe; color: #075985; display: block; }
+    .reg-status.success { background: #dcfce7; color: #166534; display: block; }
+    .reg-status.error { background: #fee2e2; color: #991b1b; display: block; }
 
     /* Manual Entry Prefix Input Group */
     .prefix-input-group {
@@ -274,7 +314,7 @@
       margin-top: 0;
     }
 
-    /* Update Room Pop-up Dialog */
+    /* Update Room & Register Pop-up Dialog */
     .room-modal-box {
       background: #fff;
       width: 100%;
@@ -359,6 +399,10 @@
       background: #fcd34d;
       color: #78350f;
     }
+    .btn-reg-rescan {
+      background: #7c3aed;
+      margin-top: 0;
+    }
   </style>
 </head>
 <body>
@@ -366,8 +410,11 @@
     <h2>Projector Repair Log</h2>
     <div id="statusBox" class="status"></div>
 
-    <!-- Telegram Native QR Scanner Button (Zero Permission Prompts) -->
-    <button type="button" id="nativeScanBtn" class="btn-native-scan" onclick="openTelegramQrScanner()">📷 Scan Projector QR</button>
+    <!-- Top Action Row: Scan Projector QR (3fr) + Register (1fr) -->
+    <div class="top-action-row" id="topActionRow">
+      <button type="button" id="nativeScanBtn" class="btn-native-scan" onclick="openTelegramQrScanner()">📷 Scan Projector QR</button>
+      <button type="button" id="registerBtn" class="btn-register" onclick="openRegisterModal()">➕ Register</button>
+    </div>
 
     <!-- Fallback Browser QR Reader -->
     <div id="reader"></div>
@@ -454,6 +501,35 @@
 
       <button type="submit" id="submitBtn" disabled>Submit</button>
     </form>
+  </div>
+
+  <!-- Register New Asset Pop-up Dialog (Barcode Scanner) -->
+  <div id="registerModal" class="modal-overlay">
+    <div class="room-modal-box">
+      <div class="history-header">
+        <h3>Register New Projector</h3>
+        <div class="history-subtitle">Scan the barcode on the new device</div>
+      </div>
+      <div class="room-modal-body">
+        <div id="regStatusBox" class="reg-status"></div>
+        <div id="barcodeReader"></div>
+
+        <div class="field">
+          <label>New Asset ID (Auto-generated)</label>
+          <input type="text" id="regNewAssetId" readonly placeholder="Checking latest ID in sheet...">
+        </div>
+
+        <div class="field">
+          <label>Serial No (From Barcode)</label>
+          <input type="text" id="regSerialNo" readonly placeholder="Scan device barcode above...">
+        </div>
+
+        <div class="room-btn-row">
+          <button type="button" class="btn-room-cancel" onclick="closeRegisterModal()">Close</button>
+          <button type="button" class="btn-reg-rescan" onclick="restartBarcodeScanner()">Scan Again</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Manual Asset Entry Pop-up Dialog -->
@@ -568,7 +644,9 @@
     const WEBHOOK_URL = 'https://hook.us2.make.com/g1i8uavahn4fa5e8588vhmyztve237l4';
     const ASSET_PREFIX = 'MCTA-IT PROJ_';
     let html5QrCode;
+    let barcodeScanner;
     let isProcessingScan = false;
+    let isProcessingBarcode = false;
     let currentAssetRoom = '-';
     let currentAssetCampus = '-';
     let roomAutoCloseTimer = null;
@@ -598,6 +676,125 @@
       box.className = 'status';
     }
 
+    function showRegStatus(msg, type) {
+      const box = document.getElementById('regStatusBox');
+      box.textContent = msg;
+      box.className = 'reg-status ' + type;
+    }
+
+    /* ================= REGISTER NEW ASSET (BARCODE) ================= */
+    async function stopBarcodeScanner() {
+      if (barcodeScanner) {
+        try {
+          await barcodeScanner.stop();
+        } catch (e) {}
+        try {
+          barcodeScanner.clear();
+        } catch (e) {}
+      }
+    }
+
+    async function fetchNextAssetId() {
+      const assetIdInput = document.getElementById('regNewAssetId');
+      assetIdInput.value = 'Checking latest Asset ID...';
+
+      try {
+        const body = new URLSearchParams({ action: 'getNextAssetId' });
+        const res = await fetch(WEBHOOK_URL, { method: 'POST', body });
+        const rawText = await res.text();
+        const data = JSON.parse(rawText);
+
+        let nextId = data.nextAssetId;
+        if (!nextId && data.latestAssetId) {
+          const match = String(data.latestAssetId).match(/(\d+)$/);
+          const nextNum = match ? parseInt(match[1], 10) + 1 : 1;
+          nextId = `${ASSET_PREFIX}${String(nextNum).padStart(3, '0')}`;
+        }
+
+        if (nextId) {
+          assetIdInput.value = nextId;
+          return nextId;
+        } else {
+          throw new Error('Missing ID');
+        }
+      } catch (err) {
+        assetIdInput.value = 'Error fetching ID';
+        showRegStatus('Could not check latest Asset ID. Please verify Make.com.', 'error');
+        return null;
+      }
+    }
+
+    async function onBarcodeSuccess(decodedText) {
+      if (isProcessingBarcode) return;
+      isProcessingBarcode = true;
+
+      const scannedSerial = decodedText.trim();
+      await stopBarcodeScanner();
+      document.getElementById('barcodeReader').style.display = 'none';
+      document.getElementById('regSerialNo').value = scannedSerial;
+
+      showRegStatus(`Serial scanned! Generating next Asset ID...`, 'info');
+      const nextId = await fetchNextAssetId();
+      if (nextId) {
+        showRegStatus(`Ready: ${nextId} | S/N: ${scannedSerial}`, 'success');
+      }
+      isProcessingBarcode = false;
+    }
+
+    function startBarcodeScanner() {
+      isProcessingBarcode = false;
+      const readerEl = document.getElementById('barcodeReader');
+      readerEl.style.display = 'block';
+      showRegStatus('Point camera at the new projector barcode...', 'info');
+
+      barcodeScanner = new Html5Qrcode('barcodeReader');
+      barcodeScanner.start(
+        { facingMode: 'environment' },
+        {
+          fps: 10,
+          qrbox: { width: 260, height: 140 },
+          formatsToSupport: [
+            Html5QrcodeSupportedFormats.CODE_128,
+            Html5QrcodeSupportedFormats.CODE_39,
+            Html5QrcodeSupportedFormats.CODE_93,
+            Html5QrcodeSupportedFormats.EAN_13,
+            Html5QrcodeSupportedFormats.EAN_8,
+            Html5QrcodeSupportedFormats.UPC_A,
+            Html5QrcodeSupportedFormats.UPC_E,
+            Html5QrcodeSupportedFormats.ITF,
+            Html5QrcodeSupportedFormats.QR_CODE
+          ]
+        },
+        onBarcodeSuccess
+      ).catch(err => {
+        showRegStatus('Camera permission required for barcode scanning: ' + err, 'error');
+      });
+    }
+
+    async function openRegisterModal() {
+      try {
+        if (html5QrCode) await html5QrCode.stop();
+      } catch (e) {}
+
+      document.getElementById('regSerialNo').value = '';
+      document.getElementById('regNewAssetId').value = '';
+      document.getElementById('registerModal').style.display = 'flex';
+      startBarcodeScanner();
+    }
+
+    async function restartBarcodeScanner() {
+      await stopBarcodeScanner();
+      document.getElementById('regSerialNo').value = '';
+      document.getElementById('regNewAssetId').value = '';
+      startBarcodeScanner();
+    }
+
+    async function closeRegisterModal() {
+      await stopBarcodeScanner();
+      document.getElementById('registerModal').style.display = 'none';
+    }
+
+    /* ================= EXISTING QR LOOKUP ================= */
     async function lookupAsset(assetCode) {
       if (isProcessingScan) return;
       isProcessingScan = true;
@@ -609,7 +806,6 @@
 
       if (canUseTelegramNativeScanner()) {
         const nativeBtn = document.getElementById('nativeScanBtn');
-        nativeBtn.style.display = 'block';
         nativeBtn.textContent = '📷 Scan Another QR';
       } else {
         document.getElementById('reader').style.display = 'none';
@@ -727,11 +923,13 @@
         const nativeBtn = document.getElementById('nativeScanBtn');
         nativeBtn.style.display = 'block';
         nativeBtn.textContent = '📷 Scan Projector QR';
-        openTelegramQrScanner();
+        document.getElementById('topActionRow').style.gridTemplateColumns = '3fr 1fr';
         return;
       }
 
+      // Desktop / Windows Browser: hide native button, keep Register button visible
       document.getElementById('nativeScanBtn').style.display = 'none';
+      document.getElementById('topActionRow').style.gridTemplateColumns = '1fr';
       document.getElementById('reader').style.display = 'block';
       document.getElementById('rescanBtn').style.display = 'none';
 
