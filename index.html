@@ -177,24 +177,15 @@
       overflow-y: auto;
       flex: 1;
     }
-    .reg-btn-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-bottom: 12px;
-    }
     .btn-reg-snap {
       background: #0284c7;
       margin-top: 0;
-      font-size: 0.88rem;
-      padding: 10px 6px;
+      width: 100%;
+      margin-bottom: 12px;
+      font-size: 0.95rem;
+      padding: 12px;
     }
-    .btn-reg-rescan {
-      background: #7c3aed;
-      margin-top: 0;
-      font-size: 0.88rem;
-      padding: 10px 6px;
-    }
+    .btn-reg-snap:hover { background: #0369a1; }
     .btn-reg-submit {
       background: #16a34a;
       margin-top: 0;
@@ -202,14 +193,6 @@
     .btn-reg-submit:hover { background: #15803d; }
     .btn-reg-submit:disabled { background: #86efac; color: #166534; }
 
-    /* Barcode Scanner Container inside Register Modal */
-    #barcodeReader {
-      width: 100%;
-      border-radius: 10px;
-      overflow: hidden;
-      margin-bottom: 10px;
-      background: #0f172a;
-    }
     .reg-status {
       padding: 9px 10px;
       border-radius: 8px;
@@ -543,7 +526,7 @@
     </form>
   </div>
 
-  <!-- Register New Asset Pop-up Dialog -->
+  <!-- Register New Asset Pop-up Dialog (Snap Photo Only) -->
   <div id="registerModal" class="modal-overlay">
     <div class="register-modal-box">
       <div class="history-header">
@@ -553,14 +536,13 @@
 
       <div class="register-modal-scroll">
         <div id="regStatusBox" class="reg-status"></div>
-        <div id="barcodeReader"></div>
+
+        <!-- Hidden container required by html5-qrcode to decode photo files -->
+        <div id="barcodeReader" style="display:none;"></div>
 
         <input type="file" id="barcodePhotoInput" accept="image/*" capture="environment" style="display:none;" onchange="scanBarcodeFromPhoto(event)">
 
-        <div class="reg-btn-row">
-          <button type="button" class="btn-reg-snap" onclick="document.getElementById('barcodePhotoInput').click()">📸 Snap Photo</button>
-          <button type="button" class="btn-reg-rescan" onclick="restartBarcodeScanner()">🔄 Scan Again</button>
-        </div>
+        <button type="button" class="btn-reg-snap" onclick="document.getElementById('barcodePhotoInput').click()">📸 Snap Barcode Photo</button>
 
         <form id="registerForm">
           <div class="field">
@@ -570,7 +552,7 @@
 
           <div class="field">
             <label>Serial No (From Barcode) *</label>
-            <input type="text" id="regSerialNo" required placeholder="Scan, snap photo, or type serial...">
+            <input type="text" id="regSerialNo" required placeholder="Snap barcode photo or type serial...">
           </div>
 
           <div class="grid-2">
@@ -746,11 +728,7 @@
     const WEBHOOK_URL = 'https://hook.us2.make.com/g1i8uavahn4fa5e8588vhmyztve237l4';
     const ASSET_PREFIX = 'MCTA-IT PROJ_';
     let html5QrCode;
-    let barcodeScanner;
     let isProcessingScan = false;
-    let isProcessingBarcode = false;
-    let lastScannedCandidate = '';
-    let candidateHitCount = 0;
     let currentAssetRoom = '-';
     let currentAssetCampus = '-';
     let roomAutoCloseTimer = null;
@@ -796,18 +774,7 @@
       box.className = 'reg-status ' + type;
     }
 
-    /* ================= REGISTER NEW ASSET ================= */
-    async function stopBarcodeScanner() {
-      if (barcodeScanner) {
-        try {
-          await barcodeScanner.stop();
-        } catch (e) {}
-        try {
-          barcodeScanner.clear();
-        } catch (e) {}
-      }
-    }
-
+    /* ================= REGISTER NEW ASSET (SNAP PHOTO ONLY) ================= */
     async function fetchNextAssetId() {
       const assetIdInput = document.getElementById('regNewAssetId');
       assetIdInput.value = 'Checking latest Asset ID...';
@@ -838,36 +805,10 @@
       }
     }
 
-    async function onBarcodeSuccess(decodedText) {
-      if (isProcessingBarcode) return;
-      const cleanText = decodedText.trim();
-
-      if (cleanText === lastScannedCandidate) {
-        candidateHitCount += 1;
-      } else {
-        lastScannedCandidate = cleanText;
-        candidateHitCount = 1;
-        return;
-      }
-
-      if (candidateHitCount < 2) return;
-
-      isProcessingBarcode = true;
-      await stopBarcodeScanner();
-      document.getElementById('barcodeReader').style.display = 'none';
-      document.getElementById('regSerialNo').value = cleanText;
-
-      const currentId = document.getElementById('regNewAssetId').value;
-      showRegStatus(`Serial scanned: ${cleanText}${currentId ? ' | ID: ' + currentId : ''}`, 'success');
-      isProcessingBarcode = false;
-    }
-
     async function scanBarcodeFromPhoto(event) {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
 
-      await stopBarcodeScanner();
-      document.getElementById('barcodeReader').style.display = 'none';
       showRegStatus('Reading barcode from photo...', 'info');
 
       try {
@@ -885,38 +826,6 @@
       } finally {
         event.target.value = '';
       }
-    }
-
-    function startBarcodeScanner() {
-      isProcessingBarcode = false;
-      lastScannedCandidate = '';
-      candidateHitCount = 0;
-
-      const readerEl = document.getElementById('barcodeReader');
-      readerEl.style.display = 'block';
-      showRegStatus('Hold barcode steady or tap "Snap Photo"...', 'info');
-
-      barcodeScanner = new Html5Qrcode('barcodeReader', {
-        experimentalFeatures: { useBarCodeDetectorIfSupported: true }
-      });
-
-      barcodeScanner.start(
-        { facingMode: 'environment' },
-        {
-          fps: 12,
-          qrbox: (viewfinderWidth, viewfinderHeight) => ({
-            width: Math.min(300, Math.floor(viewfinderWidth * 0.9)),
-            height: Math.min(120, Math.floor(viewfinderHeight * 0.4))
-          }),
-          formatsToSupport: [
-            Html5QrcodeSupportedFormats.CODE_128,
-            Html5QrcodeSupportedFormats.CODE_39
-          ]
-        },
-        onBarcodeSuccess
-      ).catch(err => {
-        showRegStatus('Use "Snap Photo" or type Serial No below.', 'error');
-      });
     }
 
     async function openRegisterModal() {
@@ -941,24 +850,17 @@
       regSubmitBtn.disabled = false;
       regSubmitBtn.textContent = 'Submit';
 
+      showRegStatus('Tap "Snap Barcode Photo" or type the Serial No below.', 'info');
       document.getElementById('registerModal').style.display = 'flex';
 
-      startBarcodeScanner();
       fetchNextAssetId();
     }
 
-    async function restartBarcodeScanner() {
-      await stopBarcodeScanner();
-      document.getElementById('regSerialNo').value = '';
-      startBarcodeScanner();
-    }
-
-    async function closeRegisterModal() {
+    function closeRegisterModal() {
       if (regAutoCloseTimer) {
         clearTimeout(regAutoCloseTimer);
         regAutoCloseTimer = null;
       }
-      await stopBarcodeScanner();
       document.getElementById('registerModal').style.display = 'none';
     }
 
@@ -1141,6 +1043,13 @@
         nativeBtn.style.display = 'block';
         nativeBtn.textContent = '📷 Scan Projector QR';
         document.getElementById('topActionRow').style.gridTemplateColumns = '3fr 1fr';
+
+        // Automatically open Telegram's built-in QR scanner on load / reset
+        setTimeout(() => {
+          if (!isProcessingScan && document.getElementById('registerModal').style.display !== 'flex') {
+            openTelegramQrScanner();
+          }
+        }, 300);
         return;
       }
 
