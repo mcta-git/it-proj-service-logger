@@ -503,16 +503,21 @@
     </form>
   </div>
 
-  <!-- Register New Asset Pop-up Dialog (Barcode Scanner) -->
+  <!-- Register New Asset Pop-up Dialog (Barcode Scanner + Snap Photo) -->
   <div id="registerModal" class="modal-overlay">
     <div class="room-modal-box">
       <div class="history-header">
         <h3>Register New Projector</h3>
-        <div class="history-subtitle">Scan the barcode on the new device</div>
+        <div class="history-subtitle">Scan barcode or snap a clear photo</div>
       </div>
       <div class="room-modal-body">
         <div id="regStatusBox" class="reg-status"></div>
         <div id="barcodeReader"></div>
+
+        <!-- Hidden Native Camera Photo Input for High-Res Barcode Reading -->
+        <input type="file" id="barcodePhotoInput" accept="image/*" capture="environment" style="display:none;" onchange="scanBarcodeFromPhoto(event)">
+
+        <button type="button" class="btn-native-scan" style="display:block; width:100%; margin-bottom:12px;" onclick="document.getElementById('barcodePhotoInput').click()">📸 Snap Photo (High Accuracy)</button>
 
         <div class="field">
           <label>New Asset ID (Auto-generated)</label>
@@ -521,7 +526,7 @@
 
         <div class="field">
           <label>Serial No (From Barcode)</label>
-          <input type="text" id="regSerialNo" placeholder="Scan or type serial number...">
+          <input type="text" id="regSerialNo" placeholder="Scan, snap photo, or type serial...">
         </div>
 
         <div class="room-btn-row">
@@ -647,6 +652,8 @@
     let barcodeScanner;
     let isProcessingScan = false;
     let isProcessingBarcode = false;
+    let lastScannedCandidate = '';
+    let candidateHitCount = 0;
     let currentAssetRoom = '-';
     let currentAssetCampus = '-';
     let roomAutoCloseTimer = null;
@@ -682,7 +689,7 @@
       box.className = 'reg-status ' + type;
     }
 
-    /* ================= REGISTER NEW ASSET (BARCODE) ================= */
+    /* ================= REGISTER NEW ASSET (BARCODE + SNAP PHOTO) ================= */
     async function stopBarcodeScanner() {
       if (barcodeScanner) {
         try {
@@ -726,26 +733,66 @@
 
     async function onBarcodeSuccess(decodedText) {
       if (isProcessingBarcode) return;
-      isProcessingBarcode = true;
+      const cleanText = decodedText.trim();
 
-      const scannedSerial = decodedText.trim();
+      // Require 2 identical consecutive reads to prevent partial/misreads
+      if (cleanText === lastScannedCandidate) {
+        candidateHitCount += 1;
+      } else {
+        lastScannedCandidate = cleanText;
+        candidateHitCount = 1;
+        return;
+      }
+
+      if (candidateHitCount < 2) return;
+
+      isProcessingBarcode = true;
       await stopBarcodeScanner();
       document.getElementById('barcodeReader').style.display = 'none';
-      document.getElementById('regSerialNo').value = scannedSerial;
+      document.getElementById('regSerialNo').value = cleanText;
 
       showRegStatus(`Serial scanned! Generating next Asset ID...`, 'info');
       const nextId = await fetchNextAssetId();
       if (nextId) {
-        showRegStatus(`Ready: ${nextId} | S/N: ${scannedSerial}`, 'success');
+        showRegStatus(`Ready: ${nextId} | S/N: ${cleanText}`, 'success');
       }
       isProcessingBarcode = false;
     }
 
+    async function scanBarcodeFromPhoto(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      await stopBarcodeScanner();
+      document.getElementById('barcodeReader').style.display = 'none';
+      showRegStatus('Reading barcode from photo...', 'info');
+
+      try {
+        const fileScanner = new Html5Qrcode('barcodeReader', {
+          experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+        });
+        const decodedText = await fileScanner.scanFile(file, false);
+        const cleanText = decodedText.trim();
+        document.getElementById('regSerialNo').value = cleanText;
+        const nextId = await fetchNextAssetId();
+        if (nextId) {
+          showRegStatus(`Ready: ${nextId} | S/N: ${cleanText}`, 'success');
+        }
+      } catch (err) {
+        showRegStatus('Could not read barcode from photo. Try moving closer or type it manually.', 'error');
+      } finally {
+        event.target.value = '';
+      }
+    }
+
     function startBarcodeScanner() {
       isProcessingBarcode = false;
+      lastScannedCandidate = '';
+      candidateHitCount = 0;
+
       const readerEl = document.getElementById('barcodeReader');
       readerEl.style.display = 'block';
-      showRegStatus('Hold barcode steady inside the box...', 'info');
+      showRegStatus('Hold barcode steady or tap "Snap Photo"...', 'info');
 
       barcodeScanner = new Html5Qrcode('barcodeReader', {
         experimentalFeatures: { useBarCodeDetectorIfSupported: true }
@@ -754,20 +801,19 @@
       barcodeScanner.start(
         { facingMode: 'environment' },
         {
-          fps: 15,
+          fps: 12,
           qrbox: (viewfinderWidth, viewfinderHeight) => ({
-            width: Math.min(300, Math.floor(viewfinderWidth * 0.88)),
-            height: Math.min(130, Math.floor(viewfinderHeight * 0.45))
+            width: Math.min(300, Math.floor(viewfinderWidth * 0.9)),
+            height: Math.min(120, Math.floor(viewfinderHeight * 0.4))
           }),
           formatsToSupport: [
             Html5QrcodeSupportedFormats.CODE_128,
-            Html5QrcodeSupportedFormats.CODE_39,
-            Html5QrcodeSupportedFormats.QR_CODE
+            Html5QrcodeSupportedFormats.CODE_39
           ]
         },
         onBarcodeSuccess
       ).catch(err => {
-        showRegStatus('Camera error (you can still type Serial No below): ' + err, 'error');
+        showRegStatus('Use "Snap Photo" or type Serial No below.', 'error');
       });
     }
 
