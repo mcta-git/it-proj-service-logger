@@ -689,7 +689,7 @@
       box.className = 'reg-status ' + type;
     }
 
-    /* ================= REGISTER NEW ASSET (BARCODE + SNAP PHOTO) ================= */
+    /* ================= REGISTER NEW ASSET (FETCH ID FIRST, THEN SCAN SERIAL) ================= */
     async function stopBarcodeScanner() {
       if (barcodeScanner) {
         try {
@@ -751,11 +751,8 @@
       document.getElementById('barcodeReader').style.display = 'none';
       document.getElementById('regSerialNo').value = cleanText;
 
-      showRegStatus(`Serial scanned! Generating next Asset ID...`, 'info');
-      const nextId = await fetchNextAssetId();
-      if (nextId) {
-        showRegStatus(`Ready: ${nextId} | S/N: ${cleanText}`, 'success');
-      }
+      const currentId = document.getElementById('regNewAssetId').value;
+      showRegStatus(`Serial scanned: ${cleanText}${currentId ? ' | ID: ' + currentId : ''}`, 'success');
       isProcessingBarcode = false;
     }
 
@@ -774,10 +771,9 @@
         const decodedText = await fileScanner.scanFile(file, false);
         const cleanText = decodedText.trim();
         document.getElementById('regSerialNo').value = cleanText;
-        const nextId = await fetchNextAssetId();
-        if (nextId) {
-          showRegStatus(`Ready: ${nextId} | S/N: ${cleanText}`, 'success');
-        }
+
+        const currentId = document.getElementById('regNewAssetId').value;
+        showRegStatus(`Serial captured: ${cleanText}${currentId ? ' | ID: ' + currentId : ''}`, 'success');
       } catch (err) {
         showRegStatus('Could not read barcode from photo. Try moving closer or type it manually.', 'error');
       } finally {
@@ -825,13 +821,15 @@
       document.getElementById('regSerialNo').value = '';
       document.getElementById('regNewAssetId').value = '';
       document.getElementById('registerModal').style.display = 'flex';
+
+      // Start scanner & fetch next Asset ID immediately in parallel
       startBarcodeScanner();
+      fetchNextAssetId();
     }
 
     async function restartBarcodeScanner() {
       await stopBarcodeScanner();
       document.getElementById('regSerialNo').value = '';
-      document.getElementById('regNewAssetId').value = '';
       startBarcodeScanner();
     }
 
