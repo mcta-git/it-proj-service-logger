@@ -11,13 +11,13 @@
     .card { max-width: 480px; margin: 0 auto; background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); }
     h2 { margin-top: 0; font-size: 1.25rem; color: #0f172a; }
     #reader { width: 100%; border-radius: 8px; overflow: hidden; margin-bottom: 16px; display: none; }
-    .field { margin-bottom: 14px; }
-    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: #374151; }
+    .field { margin-bottom: 12px; }
+    label { display: block; font-size: 0.84rem; font-weight: 600; margin-bottom: 4px; color: #374151; }
     .hint { font-weight: 400; color: #6b7280; font-size: 0.78rem; }
-    input, select, textarea { width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 1rem; box-sizing: border-box; background: #fff; }
+    input, select, textarea { width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 0.96rem; box-sizing: border-box; background: #fff; }
     input[readonly] { background-color: #e5e7eb; color: #374151; cursor: not-allowed; font-weight: 600; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    button { width: 100%; padding: 12px; background: #2563eb; color: #fff; border: none; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; margin-top: 8px; }
+    button { width: 100%; padding: 12px; background: #2563eb; color: #fff; border: none; border-radius: 8px; font-size: 0.98rem; font-weight: 600; cursor: pointer; margin-top: 8px; }
     button:disabled { background: #93c5fd; cursor: not-allowed; }
     .btn-secondary { background: #4b5563; margin-bottom: 12px; }
 
@@ -109,7 +109,7 @@
       display: none;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: 14px;
       z-index: 9999;
     }
     .modal-box {
@@ -158,19 +158,63 @@
       background: #15803d;
     }
 
+    /* Register Modal (Scrollable) */
+    .register-modal-box {
+      background: #fff;
+      width: 100%;
+      max-width: 420px;
+      max-height: 88vh;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      text-align: left;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+      animation: popIn 0.18s ease-out;
+    }
+    .register-modal-scroll {
+      padding: 14px 16px 16px;
+      overflow-y: auto;
+      flex: 1;
+    }
+    .reg-btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .btn-reg-snap {
+      background: #0284c7;
+      margin-top: 0;
+      font-size: 0.88rem;
+      padding: 10px 6px;
+    }
+    .btn-reg-rescan {
+      background: #7c3aed;
+      margin-top: 0;
+      font-size: 0.88rem;
+      padding: 10px 6px;
+    }
+    .btn-reg-submit {
+      background: #16a34a;
+      margin-top: 0;
+    }
+    .btn-reg-submit:hover { background: #15803d; }
+    .btn-reg-submit:disabled { background: #86efac; color: #166534; }
+
     /* Barcode Scanner Container inside Register Modal */
     #barcodeReader {
       width: 100%;
       border-radius: 10px;
       overflow: hidden;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
       background: #0f172a;
     }
     .reg-status {
       padding: 9px 10px;
       border-radius: 8px;
       font-size: 0.85rem;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
       display: none;
     }
     .reg-status.info { background: #e0f2fe; color: #075985; display: block; }
@@ -236,18 +280,18 @@
       animation: popIn 0.18s ease-out;
     }
     .history-header {
-      padding: 16px 18px 12px;
+      padding: 14px 16px 10px;
       border-bottom: 1px solid #e5e7eb;
       background: #f8fafc;
     }
     .history-header h3 {
       margin: 0;
-      font-size: 1.1rem;
+      font-size: 1.08rem;
       color: #0f172a;
     }
     .history-subtitle {
-      margin: 4px 0 0;
-      font-size: 0.84rem;
+      margin: 3px 0 0;
+      font-size: 0.82rem;
       color: #475569;
       font-weight: 600;
     }
@@ -314,7 +358,7 @@
       margin-top: 0;
     }
 
-    /* Update Room & Register Pop-up Dialog */
+    /* Update Room Pop-up Dialog */
     .room-modal-box {
       background: #fff;
       width: 100%;
@@ -398,10 +442,6 @@
     .btn-room-save:disabled {
       background: #fcd34d;
       color: #78350f;
-    }
-    .btn-reg-rescan {
-      background: #7c3aed;
-      margin-top: 0;
     }
   </style>
 </head>
@@ -503,36 +543,93 @@
     </form>
   </div>
 
-  <!-- Register New Asset Pop-up Dialog (Barcode Scanner + Snap Photo) -->
+  <!-- Register New Asset Pop-up Dialog -->
   <div id="registerModal" class="modal-overlay">
-    <div class="room-modal-box">
+    <div class="register-modal-box">
       <div class="history-header">
         <h3>Register New Projector</h3>
-        <div class="history-subtitle">Scan barcode or snap a clear photo</div>
+        <div class="history-subtitle">New record will be added to Asset_ID sheet</div>
       </div>
-      <div class="room-modal-body">
+
+      <div class="register-modal-scroll">
         <div id="regStatusBox" class="reg-status"></div>
         <div id="barcodeReader"></div>
 
-        <!-- Hidden Native Camera Photo Input for High-Res Barcode Reading -->
         <input type="file" id="barcodePhotoInput" accept="image/*" capture="environment" style="display:none;" onchange="scanBarcodeFromPhoto(event)">
 
-        <button type="button" class="btn-native-scan" style="display:block; width:100%; margin-bottom:12px;" onclick="document.getElementById('barcodePhotoInput').click()">📸 Snap Photo (High Accuracy)</button>
-
-        <div class="field">
-          <label>New Asset ID (Auto-generated)</label>
-          <input type="text" id="regNewAssetId" readonly placeholder="Checking latest ID in sheet...">
+        <div class="reg-btn-row">
+          <button type="button" class="btn-reg-snap" onclick="document.getElementById('barcodePhotoInput').click()">📸 Snap Photo</button>
+          <button type="button" class="btn-reg-rescan" onclick="restartBarcodeScanner()">🔄 Scan Again</button>
         </div>
 
-        <div class="field">
-          <label>Serial No (From Barcode)</label>
-          <input type="text" id="regSerialNo" placeholder="Scan, snap photo, or type serial...">
-        </div>
+        <form id="registerForm">
+          <div class="field">
+            <label>New Asset ID (Auto-generated) *</label>
+            <input type="text" id="regNewAssetId" readonly required placeholder="Checking latest ID in sheet...">
+          </div>
 
-        <div class="room-btn-row">
-          <button type="button" class="btn-room-cancel" onclick="closeRegisterModal()">Close</button>
-          <button type="button" class="btn-reg-rescan" onclick="restartBarcodeScanner()">Scan Again</button>
-        </div>
+          <div class="field">
+            <label>Serial No (From Barcode) *</label>
+            <input type="text" id="regSerialNo" required placeholder="Scan, snap photo, or type serial...">
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>Brand *</label>
+              <input type="text" id="regBrand" required placeholder="e.g., Epson">
+            </div>
+            <div class="field">
+              <label>Model</label>
+              <input type="text" id="regModel" placeholder="e.g., EB-E01">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>Room No *</label>
+              <input type="text" id="regRoomNo" value="S-408" required placeholder="e.g., S-408">
+            </div>
+            <div class="field">
+              <label>Campus *</label>
+              <select id="regCampus" required>
+                <option value="Main Campus" selected>Main Campus</option>
+                <option value="Super City">Super City</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>Purchased Date *</label>
+              <input type="date" id="regPurchasedDate" required>
+            </div>
+            <div class="field">
+              <label>Qty</label>
+              <input type="number" id="regQty" value="1" readonly>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>Price (MMK)</label>
+              <input type="number" id="regPrice" min="0" step="1" placeholder="e.g., 1200000">
+            </div>
+            <div class="field">
+              <label>Warranty</label>
+              <input type="text" id="regWarranty" placeholder="e.g., 1 Year">
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Remarks</label>
+            <textarea id="regRemarks" rows="2" placeholder="Optional remarks..."></textarea>
+          </div>
+
+          <div class="room-btn-row">
+            <button type="button" class="btn-room-cancel" onclick="closeRegisterModal()">Close</button>
+            <button type="submit" id="regSubmitBtn" class="btn-reg-submit">Submit</button>
+          </div>
+        </form>
       </div>
     </div>
   </div>
@@ -658,10 +755,20 @@
     let currentAssetCampus = '-';
     let roomAutoCloseTimer = null;
     let roomCountdownInterval = null;
+    let regAutoCloseTimer = null;
 
     if (window.Telegram && window.Telegram.WebApp) {
       window.Telegram.WebApp.ready();
       window.Telegram.WebApp.expand();
+    }
+
+    function getTodayMyanmarDate() {
+      const now = new Date();
+      const myanmarTime = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Yangon' }));
+      const y = myanmarTime.getFullYear();
+      const m = String(myanmarTime.getMonth() + 1).padStart(2, '0');
+      const d = String(myanmarTime.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
     }
 
     function canUseTelegramNativeScanner() {
@@ -689,7 +796,7 @@
       box.className = 'reg-status ' + type;
     }
 
-    /* ================= REGISTER NEW ASSET (FETCH ID FIRST, THEN SCAN SERIAL) ================= */
+    /* ================= REGISTER NEW ASSET ================= */
     async function stopBarcodeScanner() {
       if (barcodeScanner) {
         try {
@@ -725,7 +832,7 @@
           throw new Error('Missing ID');
         }
       } catch (err) {
-        assetIdInput.value = 'Error fetching ID';
+        assetIdInput.value = '';
         showRegStatus('Could not check latest Asset ID. Please verify Make.com.', 'error');
         return null;
       }
@@ -735,7 +842,6 @@
       if (isProcessingBarcode) return;
       const cleanText = decodedText.trim();
 
-      // Require 2 identical consecutive reads to prevent partial/misreads
       if (cleanText === lastScannedCandidate) {
         candidateHitCount += 1;
       } else {
@@ -814,15 +920,29 @@
     }
 
     async function openRegisterModal() {
+      if (regAutoCloseTimer) {
+        clearTimeout(regAutoCloseTimer);
+        regAutoCloseTimer = null;
+      }
       try {
         if (html5QrCode) await html5QrCode.stop();
       } catch (e) {}
 
-      document.getElementById('regSerialNo').value = '';
+      // Reset form with your exact default values
+      document.getElementById('registerForm').reset();
       document.getElementById('regNewAssetId').value = '';
+      document.getElementById('regSerialNo').value = '';
+      document.getElementById('regRoomNo').value = 'S-408';
+      document.getElementById('regCampus').value = 'Main Campus';
+      document.getElementById('regPurchasedDate').value = getTodayMyanmarDate();
+      document.getElementById('regQty').value = '1';
+
+      const regSubmitBtn = document.getElementById('regSubmitBtn');
+      regSubmitBtn.disabled = false;
+      regSubmitBtn.textContent = 'Submit';
+
       document.getElementById('registerModal').style.display = 'flex';
 
-      // Start scanner & fetch next Asset ID immediately in parallel
       startBarcodeScanner();
       fetchNextAssetId();
     }
@@ -834,9 +954,62 @@
     }
 
     async function closeRegisterModal() {
+      if (regAutoCloseTimer) {
+        clearTimeout(regAutoCloseTimer);
+        regAutoCloseTimer = null;
+      }
       await stopBarcodeScanner();
       document.getElementById('registerModal').style.display = 'none';
     }
+
+    document.getElementById('registerForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const assetNameVal = document.getElementById('regNewAssetId').value.trim();
+      if (!assetNameVal || assetNameVal.includes('Checking')) {
+        showRegStatus('Please wait for the New Asset ID to finish loading.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('regSubmitBtn');
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+
+      const body = new URLSearchParams({
+        action: 'registerAsset',
+        brand: document.getElementById('regBrand').value.trim(),
+        model: document.getElementById('regModel').value.trim(),
+        assetName: assetNameVal,
+        serialNo: document.getElementById('regSerialNo').value.trim(),
+        roomNo: document.getElementById('regRoomNo').value.trim(),
+        campus: document.getElementById('regCampus').value,
+        purchasedDate: document.getElementById('regPurchasedDate').value,
+        qty: document.getElementById('regQty').value,
+        price: document.getElementById('regPrice').value.trim(),
+        warranty: document.getElementById('regWarranty').value.trim(),
+        remarks: document.getElementById('regRemarks').value.trim()
+      });
+
+      try {
+        const res = await fetch(WEBHOOK_URL, { method: 'POST', body });
+        const rawText = await res.text();
+        const result = rawText === 'Accepted' ? { success: true } : JSON.parse(rawText);
+
+        if (result.success) {
+          showRegStatus(`Saved! ${assetNameVal} added to Asset_ID.`, 'success');
+          btn.textContent = 'Saved ✓';
+          regAutoCloseTimer = setTimeout(() => {
+            closeRegisterModal();
+          }, 3000);
+        } else {
+          throw new Error('Save failed');
+        }
+      } catch (err) {
+        showRegStatus('Error saving new asset. Please check Make.com scenario.', 'error');
+        btn.disabled = false;
+        btn.textContent = 'Submit';
+      }
+    });
 
     /* ================= EXISTING QR LOOKUP ================= */
     async function lookupAsset(assetCode) {
@@ -971,7 +1144,6 @@
         return;
       }
 
-      // Desktop / Windows Browser: hide native button, keep Register button visible
       document.getElementById('nativeScanBtn').style.display = 'none';
       document.getElementById('topActionRow').style.gridTemplateColumns = '1fr';
       document.getElementById('reader').style.display = 'block';
