@@ -21,7 +21,7 @@
     button:disabled { background: #93c5fd; cursor: not-allowed; }
     .btn-secondary { background: #4b5563; margin-bottom: 12px; }
 
-    /* Card Header + Responsive Floating Dot Menu */
+    /* Card Header */
     .card-header {
       position: relative;
       display: flex;
@@ -34,14 +34,16 @@
       margin: 0;
       padding-right: 46px;
     }
+
+    /* Fixed Floating Dot Menu (Sticks to top-right corner of the viewport/screen) */
     .fab-menu-wrap {
-      position: absolute;
-      top: 0;
-      right: 0;
+      position: fixed;
+      top: calc(14px + env(safe-area-inset-top));
+      right: calc(14px + env(safe-area-inset-right));
       display: flex;
       align-items: center;
       justify-content: flex-end;
-      z-index: 50;
+      z-index: 9000;
       /* Hidden until auto QR scan finishes/closes */
       opacity: 0;
       pointer-events: none;
@@ -82,7 +84,7 @@
       border: none;
       color: #fff;
       cursor: pointer;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.16);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
       white-space: nowrap;
     }
     .fab-action-btn.inventory {
@@ -98,27 +100,27 @@
       background: #b91c1c;
     }
     .fab-dot-btn {
-      width: 34px;
-      height: 34px;
+      width: 36px;
+      height: 36px;
       margin: 0;
       padding: 0;
       border-radius: 50%;
-      background: #16a34a;
+      background: #6b7280; /* Grey by default */
       color: #fff;
       border: none;
-      font-size: 1.15rem;
+      font-size: 1.2rem;
       line-height: 1;
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      box-shadow: 0 2px 8px rgba(22, 163, 74, 0.35);
-      transition: background 0.2s ease, transform 0.2s ease;
+      box-shadow: 0 2px 8px rgba(107, 114, 128, 0.45);
+      transition: background 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
       flex-shrink: 0;
     }
     .fab-menu-wrap.is-open .fab-dot-btn {
-      background: #dc2626;
-      box-shadow: 0 2px 8px rgba(220, 38, 38, 0.35);
+      background: #dc2626; /* Turns Red when open */
+      box-shadow: 0 2px 8px rgba(220, 38, 38, 0.45);
       transform: rotate(90deg);
     }
     @media (max-width: 380px) {
@@ -652,16 +654,18 @@
   </style>
 </head>
 <body>
+  <!-- Fixed Floating Dot Menu (Sticks to top-right corner of the screen) -->
+  <div id="fabMenuWrap" class="fab-menu-wrap">
+    <div class="fab-slide-items">
+      <button type="button" class="fab-action-btn inventory" onclick="openInventoryView()">📦 Inventory</button>
+      <button type="button" class="fab-action-btn damaged" onclick="openDamagedListView()">⚠️ Damaged List</button>
+    </div>
+    <button type="button" id="fabDotBtn" class="fab-dot-btn" aria-label="Open menu" onclick="toggleFabMenu(event)">⋮</button>
+  </div>
+
   <div class="card">
     <div class="card-header">
       <h2>Projector Repair Log</h2>
-      <div id="fabMenuWrap" class="fab-menu-wrap">
-        <div class="fab-slide-items">
-          <button type="button" class="fab-action-btn inventory" onclick="openInventoryView()">📦 Inventory</button>
-          <button type="button" class="fab-action-btn damaged" onclick="openDamagedListView()">⚠️ Damaged List</button>
-        </div>
-        <button type="button" id="fabDotBtn" class="fab-dot-btn" aria-label="Open menu" onclick="toggleFabMenu(event)">⋮</button>
-      </div>
     </div>
 
     <div id="statusBox" class="status"></div>
