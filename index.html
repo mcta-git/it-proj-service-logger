@@ -364,7 +364,7 @@
       margin-top: 0;
     }
 
-    /* Scrollable Service History & Inventory Dialog */
+    /* Scrollable Service History, Inventory & Damaged Dialog */
     .history-modal-box {
       background: #fff;
       width: 100%;
@@ -554,6 +554,71 @@
     }
     .btn-inv-unlock:hover {
       background: #15803d;
+    }
+
+    /* Damaged List Selectable Card Row */
+    .damaged-item-label {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid #e5e7eb;
+      cursor: pointer;
+      user-select: none;
+      margin: 0;
+    }
+    .damaged-item-label:last-child {
+      border-bottom: none;
+    }
+    .damaged-checkbox {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      flex-shrink: 0;
+      accent-color: #dc2626;
+      cursor: pointer;
+    }
+    .damaged-item-content {
+      flex: 1;
+      min-width: 0;
+      font-size: 0.85rem;
+      line-height: 1.45;
+    }
+    .damaged-condition-badge {
+      display: inline-block;
+      margin-top: 3px;
+      padding: 2px 7px;
+      background: #fee2e2;
+      color: #991b1b;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .damaged-remark-line {
+      font-size: 0.8rem;
+      color: #7f1d1d;
+      margin-top: 3px;
+      font-weight: 400;
+    }
+    .damaged-btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1.4fr;
+      gap: 10px;
+    }
+    .btn-to-sold {
+      background: #dc2626;
+      margin-top: 0;
+      font-size: 0.9rem;
+      padding: 11px 8px;
+    }
+    .btn-to-sold:hover {
+      background: #b91c1c;
+    }
+    .btn-to-sold:disabled {
+      background: #fca5a5;
+      color: #7f1d1d;
+      opacity: 0.65;
+      cursor: not-allowed;
     }
 
     /* Password Toggle (Eye Icon) */
@@ -884,6 +949,38 @@
     </div>
   </div>
 
+  <!-- Damaged & Discarded List Pop-up Dialog -->
+  <div id="damagedModal" class="modal-overlay">
+    <div class="history-modal-box">
+      <div class="history-header">
+        <h3>Damaged &amp; Discarded List</h3>
+        <div class="history-subtitle">Select damaged asset(s) to move to Damaged_To_be_Sold</div>
+      </div>
+      <div id="damagedTotalBanner" class="inventory-total-banner" style="background:#fee2e2; border-color:#fca5a5; color:#991b1b;">Total : ... Damaged</div>
+      <div id="damagedList" class="history-body"></div>
+      <div class="history-footer">
+        <div class="damaged-btn-row">
+          <button type="button" class="history-close-btn" onclick="closeDamagedModal()">Close</button>
+          <button type="button" id="discardToSoldBtn" class="btn-to-sold" disabled onclick="openConfirmSoldModal()">Discard To Be Sold</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Discard To Be Sold Modal -->
+  <div id="confirmSoldModal" class="modal-overlay" style="z-index: 10002;">
+    <div class="modal-box">
+      <div class="modal-icon danger">!</div>
+      <h3 class="modal-title">Discard To Be Sold?</h3>
+      <p id="confirmSoldMsg" class="modal-msg"></p>
+      <div id="soldStatusBox" class="reg-status" style="text-align:center;"></div>
+      <div class="room-btn-row">
+        <button type="button" id="cancelSoldBtn" class="btn-room-cancel" onclick="closeConfirmSoldModal()">Cancel</button>
+        <button type="button" id="confirmSoldBtn" class="btn-discard-confirm" onclick="confirmMoveToSold()">Confirm</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Register New Asset Pop-up Dialog (Snap Photo Only) -->
   <div id="registerModal" class="modal-overlay">
     <div class="register-modal-box">
@@ -1150,6 +1247,7 @@
     let currentAssetPrice = '';
     let currentAssetCondition = '';
     let currentAssetRemarks = '';
+    let damagedItemsCache = [];
     let roomAutoCloseTimer = null;
     let roomCountdownInterval = null;
     let regAutoCloseTimer = null;
@@ -1309,9 +1407,168 @@
       }
     }
 
-    function openDamagedListView() {
+    /* ================= DAMAGED LIST & MOVE TO SOLD ================= */
+    function closeDamagedModal() {
+      document.getElementById('damagedModal').style.display = 'none';
+    }
+
+    function updateDiscardToSoldButton() {
+      const checkedCount = document.querySelectorAll('.damaged-checkbox:checked').length;
+      const btn = document.getElementById('discardToSoldBtn');
+      btn.disabled = checkedCount === 0;
+      btn.textContent = checkedCount > 0
+        ? `Discard To Be Sold (${checkedCount})`
+        : 'Discard To Be Sold';
+    }
+
+    async function openDamagedListView() {
       document.getElementById('fabMenuWrap').classList.remove('is-open');
-      showStatus('Damaged List button clicked (ready to connect to your sheet list).', 'info');
+      const totalBanner = document.getElementById('damagedTotalBanner');
+      const listEl = document.getElementById('damagedList');
+      const actionBtn = document.getElementById('discardToSoldBtn');
+
+      actionBtn.disabled = true;
+      actionBtn.textContent = 'Discard To Be Sold';
+      damagedItemsCache = [];
+      totalBanner.textContent = 'Total : ... Damaged';
+      listEl.innerHTML = '<div class="history-empty">Loading damaged list...</div>';
+      document.getElementById('damagedModal').style.display = 'flex';
+
+      try {
+        const body = new URLSearchParams({ action: 'damagedList' });
+        const res = await fetch(WEBHOOK_URL, { method: 'POST', body });
+        const rawText = await res.text();
+        const parsed = rawText === 'Accepted' ? [] : JSON.parse(rawText);
+        const items = Array.isArray(parsed)
+          ? parsed
+          : (Array.isArray(parsed.items) ? parsed.items : []);
+
+        damagedItemsCache = items.map((item) => ({
+          brand: String(item['1'] ?? item.brand ?? item.Brand ?? '-'),
+          model: String(item['2'] ?? item.model ?? item.Model ?? '-'),
+          assetName: String(item['3'] ?? item.assetName ?? item.assetId ?? item['Asset Name'] ?? item['Asset ID'] ?? '-'),
+          serialNo: String(item['4'] ?? item.serialNo ?? item['Serial No'] ?? ''),
+          roomNo: String(item['5'] ?? item.roomNo ?? item['Room No'] ?? ''),
+          condition: String(item.condition ?? item.Condition ?? item['10'] ?? 'Damaged & Discarded'),
+          remarks: String(item.remarks ?? item.Remarks ?? item['11'] ?? item['12'] ?? '')
+        }));
+
+        const totalCount = damagedItemsCache.length;
+        totalBanner.textContent = `Total : ${totalCount} Damaged`;
+
+        if (totalCount === 0) {
+          listEl.innerHTML = '<div class="history-empty">No damaged &amp; discarded projectors found.</div>';
+          return;
+        }
+
+        const rowsHtml = damagedItemsCache.map((item, idx) => `
+          <label class="damaged-item-label">
+            <input type="checkbox" class="damaged-checkbox" value="${idx}" onchange="updateDiscardToSoldButton()">
+            <div class="damaged-item-content">
+              <div class="inventory-item-header">
+                <span class="inventory-asset-id">${idx + 1}. ${escapeHtml(item.assetName)}</span>
+                <span class="inventory-brand-model" style="color:#dc2626;">${escapeHtml(item.brand)} ${escapeHtml(item.model)}</span>
+              </div>
+              <span class="damaged-condition-badge">${escapeHtml(item.condition)}</span>
+              ${item.remarks ? `<div class="damaged-remark-line"><strong>Remarks:</strong> ${escapeHtml(item.remarks)}</div>` : ''}
+            </div>
+          </label>
+        `).join('');
+
+        listEl.innerHTML = rowsHtml;
+      } catch (err) {
+        totalBanner.textContent = 'Total : - Damaged';
+        listEl.innerHTML =
+          '<div class="history-empty" style="color:#991b1b;">Error loading damaged list. Please check Make.com scenario.</div>';
+      }
+    }
+
+    function openConfirmSoldModal() {
+      const checkedBoxes = Array.from(document.querySelectorAll('.damaged-checkbox:checked'));
+      if (checkedBoxes.length === 0) return;
+
+      const selectedNames = checkedBoxes
+        .map(cb => damagedItemsCache[parseInt(cb.value, 10)]?.assetName)
+        .filter(Boolean);
+
+      const datePreview = getTodayMyanmarDDMMYY();
+      document.getElementById('confirmSoldMsg').innerHTML =
+        `Move <strong>${selectedNames.length}</strong> selected asset(s) to <strong>Damaged_To_be_Sold</strong> and delete from <strong>Asset_ID</strong>?<br><br>` +
+        `<strong>${selectedNames.map(escapeHtml).join(', ')}</strong><br>` +
+        `<span style="font-size:0.82rem; color:#6b7280;">Date logged: ${datePreview}</span>`;
+
+      const statusBox = document.getElementById('soldStatusBox');
+      statusBox.textContent = '';
+      statusBox.className = 'reg-status';
+
+      document.getElementById('cancelSoldBtn').disabled = false;
+      const confirmBtn = document.getElementById('confirmSoldBtn');
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = 'Confirm';
+
+      document.getElementById('confirmSoldModal').style.display = 'flex';
+    }
+
+    function closeConfirmSoldModal() {
+      document.getElementById('confirmSoldModal').style.display = 'none';
+    }
+
+    async function confirmMoveToSold() {
+      const checkedBoxes = Array.from(document.querySelectorAll('.damaged-checkbox:checked'));
+      if (checkedBoxes.length === 0) return;
+
+      const confirmBtn = document.getElementById('confirmSoldBtn');
+      const cancelBtn = document.getElementById('cancelSoldBtn');
+      const statusBox = document.getElementById('soldStatusBox');
+      const soldDate = getTodayMyanmarDDMMYY();
+
+      confirmBtn.disabled = true;
+      cancelBtn.disabled = true;
+      let successCount = 0;
+
+      try {
+        for (let i = 0; i < checkedBoxes.length; i++) {
+          const item = damagedItemsCache[parseInt(checkedBoxes[i].value, 10)];
+          if (!item) continue;
+
+          statusBox.textContent = `Moving ${i + 1} of ${checkedBoxes.length}: ${item.assetName}...`;
+          statusBox.className = 'reg-status info';
+
+          const body = new URLSearchParams({
+            action: 'moveToSold',
+            brand: item.brand,
+            model: item.model,
+            assetName: item.assetName,
+            serialNo: item.serialNo,
+            roomNo: item.roomNo,
+            soldDate: soldDate
+          });
+
+          const res = await fetch(WEBHOOK_URL, { method: 'POST', body });
+          const rawText = await res.text();
+          const result = rawText === 'Accepted' ? { success: true } : JSON.parse(rawText);
+
+          if (!result.success) {
+            throw new Error(`Failed to move ${item.assetName}`);
+          }
+          successCount += 1;
+        }
+
+        statusBox.textContent = `Done! Moved ${successCount} asset(s) to Damaged_To_be_Sold.`;
+        statusBox.className = 'reg-status success';
+        confirmBtn.textContent = 'Done ✓';
+
+        setTimeout(() => {
+          closeConfirmSoldModal();
+          openDamagedListView();
+        }, 1400);
+      } catch (err) {
+        statusBox.textContent = `Error after moving ${successCount} item(s). Check Make.com.`;
+        statusBox.className = 'reg-status error';
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = 'Retry';
+        cancelBtn.disabled = false;
+      }
     }
 
     function getTodayMyanmarDate() {
@@ -1321,6 +1578,15 @@
       const m = String(myanmarTime.getMonth() + 1).padStart(2, '0');
       const d = String(myanmarTime.getDate()).padStart(2, '0');
       return `${y}-${m}-${d}`;
+    }
+
+    function getTodayMyanmarDDMMYY() {
+      const now = new Date();
+      const myanmarTime = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Yangon' }));
+      const d = String(myanmarTime.getDate()).padStart(2, '0');
+      const m = String(myanmarTime.getMonth() + 1).padStart(2, '0');
+      const y = String(myanmarTime.getFullYear()).slice(-2);
+      return `${d}-${m}-${y}`;
     }
 
     function canUseTelegramNativeScanner() {
