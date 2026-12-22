@@ -556,6 +556,32 @@
       background: #15803d;
     }
 
+    /* Password Toggle (Eye Icon) */
+    .password-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .password-wrap input {
+      padding-right: 44px;
+    }
+    .btn-toggle-pw {
+      position: absolute;
+      right: 8px;
+      width: auto;
+      margin: 0;
+      padding: 4px 6px;
+      background: transparent;
+      border: none;
+      font-size: 1.15rem;
+      line-height: 1;
+      color: #4b5563;
+      cursor: pointer;
+    }
+    .btn-toggle-pw:hover {
+      color: #111827;
+    }
+
     /* Discard Checkbox + Small Button Row */
     .discard-row {
       display: flex;
@@ -828,7 +854,10 @@
         <form id="inventoryAuthForm">
           <div class="field">
             <label for="inventoryPasswordInput">Password *</label>
-            <input type="password" id="inventoryPasswordInput" placeholder="Enter password..." autocomplete="off" required>
+            <div class="password-wrap">
+              <input type="password" id="inventoryPasswordInput" placeholder="Enter password..." autocomplete="off" required>
+              <button type="button" id="toggleInventoryPwBtn" class="btn-toggle-pw" aria-label="Show password" onclick="toggleInventoryPassword()">👁️</button>
+            </div>
             <div id="inventoryAuthError" class="manual-error-text">Incorrect password. Please try again.</div>
           </div>
           <div class="room-btn-row">
@@ -1167,6 +1196,10 @@
       const input = document.getElementById('inventoryPasswordInput');
       const err = document.getElementById('inventoryAuthError');
       input.value = '';
+      input.type = 'password';
+      const toggleBtn = document.getElementById('toggleInventoryPwBtn');
+      toggleBtn.textContent = '👁️';
+      toggleBtn.setAttribute('aria-label', 'Show password');
       err.textContent = 'Incorrect password. Please try again.';
       err.style.display = 'none';
       document.getElementById('inventoryAuthModal').style.display = 'flex';
@@ -1175,6 +1208,15 @@
 
     function closeInventoryAuthModal() {
       document.getElementById('inventoryAuthModal').style.display = 'none';
+    }
+
+    function toggleInventoryPassword() {
+      const input = document.getElementById('inventoryPasswordInput');
+      const btn = document.getElementById('toggleInventoryPwBtn');
+      const isHidden = input.type === 'password';
+      input.type = isHidden ? 'text' : 'password';
+      btn.textContent = isHidden ? '🙈' : '👁️';
+      btn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
     }
 
     function closeInventoryModal() {
