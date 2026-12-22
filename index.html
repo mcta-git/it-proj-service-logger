@@ -44,7 +44,6 @@
       align-items: center;
       justify-content: flex-end;
       z-index: 9000;
-      /* Hidden until auto QR scan finishes/closes */
       opacity: 0;
       pointer-events: none;
       transform: scale(0.85);
@@ -105,7 +104,7 @@
       margin: 0;
       padding: 0;
       border-radius: 50%;
-      background: #6b7280; /* Grey by default */
+      background: #6b7280;
       color: #fff;
       border: none;
       font-size: 1.2rem;
@@ -119,7 +118,7 @@
       flex-shrink: 0;
     }
     .fab-menu-wrap.is-open .fab-dot-btn {
-      background: #dc2626; /* Turns Red when open */
+      background: #dc2626;
       box-shadow: 0 2px 8px rgba(220, 38, 38, 0.45);
       transform: rotate(90deg);
     }
@@ -365,7 +364,7 @@
       margin-top: 0;
     }
 
-    /* Scrollable Service History Dialog */
+    /* Scrollable Service History & Inventory Dialog */
     .history-modal-box {
       background: #fff;
       width: 100%;
@@ -500,6 +499,61 @@
       margin-bottom: 10px;
       font-size: 0.92rem;
       font-weight: 700;
+    }
+
+    /* Inventory List Specific Styles */
+    .inventory-total-banner {
+      margin: 10px 16px 0;
+      padding: 10px 12px;
+      background: #ecfdf5;
+      border: 1px solid #86efac;
+      color: #166534;
+      border-radius: 8px;
+      font-size: 0.96rem;
+      font-weight: 700;
+      text-align: center;
+    }
+    .inventory-item {
+      padding: 10px 0;
+      border-bottom: 1px solid #e5e7eb;
+      font-size: 0.86rem;
+      line-height: 1.45;
+    }
+    .inventory-item:last-child {
+      border-bottom: none;
+    }
+    .inventory-item-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+    .inventory-asset-id {
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .inventory-brand-model {
+      color: #1d4ed8;
+      font-weight: 600;
+      text-align: right;
+    }
+    .inventory-item-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      color: #475569;
+      font-size: 0.82rem;
+    }
+    .inventory-item-meta strong {
+      color: #1f2937;
+    }
+    .btn-inv-unlock {
+      background: #16a34a;
+      margin-top: 0;
+    }
+    .btn-inv-unlock:hover {
+      background: #15803d;
     }
 
     /* Discard Checkbox + Small Button Row */
@@ -763,6 +817,44 @@
     </form>
   </div>
 
+  <!-- Inventory Password Pop-up Dialog -->
+  <div id="inventoryAuthModal" class="modal-overlay">
+    <div class="room-modal-box">
+      <div class="history-header">
+        <h3>Inventory Access</h3>
+        <div class="history-subtitle">Enter password to view all projectors</div>
+      </div>
+      <div class="room-modal-body">
+        <form id="inventoryAuthForm">
+          <div class="field">
+            <label for="inventoryPasswordInput">Password *</label>
+            <input type="password" id="inventoryPasswordInput" placeholder="Enter password..." autocomplete="off" required>
+            <div id="inventoryAuthError" class="manual-error-text">Incorrect password. Please try again.</div>
+          </div>
+          <div class="room-btn-row">
+            <button type="button" class="btn-room-cancel" onclick="closeInventoryAuthModal()">Cancel</button>
+            <button type="submit" id="inventoryUnlockBtn" class="btn-inv-unlock">Unlock</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Inventory List Pop-up Dialog -->
+  <div id="inventoryModal" class="modal-overlay">
+    <div class="history-modal-box">
+      <div class="history-header">
+        <h3>Projector Inventory</h3>
+        <div class="history-subtitle">Includes all active &amp; damaged assets</div>
+      </div>
+      <div id="inventoryTotalBanner" class="inventory-total-banner">Total : ... Projectors</div>
+      <div id="inventoryList" class="history-body"></div>
+      <div class="history-footer">
+        <button type="button" class="history-close-btn" onclick="closeInventoryModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Register New Asset Pop-up Dialog (Snap Photo Only) -->
   <div id="registerModal" class="modal-overlay">
     <div class="register-modal-box">
@@ -1017,6 +1109,9 @@
   <script>
     const WEBHOOK_URL = 'https://hook.us2.make.com/g1i8uavahn4fa5e8588vhmyztve237l4';
     const ASSET_PREFIX = 'MCTA-IT PROJ_';
+    // SHA-256 hash of "mctait@dmin2026"
+    const INVENTORY_PASSWORD_HASH = 'c3b9f565611cf0be9d03130e1c9d0c28f0fb1b141a82e7b932325108c973e556';
+
     let html5QrCode;
     let isProcessingScan = false;
     let currentAssetRoom = '-';
@@ -1057,9 +1152,114 @@
       }
     });
 
+    /* ================= SHA-256 PASSWORD & INVENTORY LIST ================= */
+    async function sha256Hex(text) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(text);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
     function openInventoryView() {
       document.getElementById('fabMenuWrap').classList.remove('is-open');
-      showStatus('Inventory button clicked (ready to connect to your sheet list).', 'info');
+      const input = document.getElementById('inventoryPasswordInput');
+      const err = document.getElementById('inventoryAuthError');
+      input.value = '';
+      err.style.display = 'none';
+      document.getElementById('inventoryAuthModal').style.display = 'flex';
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function closeInventoryAuthModal() {
+      document.getElementById('inventoryAuthModal').style.display = 'none';
+    }
+
+    function closeInventoryModal() {
+      document.getElementById('inventoryModal').style.display = 'none';
+    }
+
+    document.getElementById('inventoryAuthForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('inventoryPasswordInput');
+      const err = document.getElementById('inventoryAuthError');
+      const btn = document.getElementById('inventoryUnlockBtn');
+      const entered = input.value;
+
+      btn.disabled = true;
+      btn.textContent = 'Checking...';
+      err.style.display = 'none';
+
+      try {
+        const enteredHash = await sha256Hex(entered);
+        if (enteredHash === INVENTORY_PASSWORD_HASH) {
+          closeInventoryAuthModal();
+          loadInventoryList();
+        } else {
+          err.style.display = 'block';
+          input.select();
+        }
+      } catch (error) {
+        err.textContent = 'Unable to verify password in this browser.';
+        err.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Unlock';
+      }
+    });
+
+    async function loadInventoryList() {
+      const totalBanner = document.getElementById('inventoryTotalBanner');
+      const listEl = document.getElementById('inventoryList');
+
+      totalBanner.textContent = 'Total : ... Projectors';
+      listEl.innerHTML = '<div class="history-empty">Loading inventory list...</div>';
+      document.getElementById('inventoryModal').style.display = 'flex';
+
+      try {
+        const body = new URLSearchParams({ action: 'inventory' });
+        const res = await fetch(WEBHOOK_URL, { method: 'POST', body });
+        const rawText = await res.text();
+        const parsed = rawText === 'Accepted' ? [] : JSON.parse(rawText);
+        const items = Array.isArray(parsed)
+          ? parsed
+          : (Array.isArray(parsed.items) ? parsed.items : (Array.isArray(parsed.inventory) ? parsed.inventory : []));
+
+        const totalCount = items.length;
+        totalBanner.textContent = `Total : ${totalCount} ${totalCount === 1 ? 'Projector' : 'Projectors'}`;
+
+        if (totalCount === 0) {
+          listEl.innerHTML = '<div class="history-empty">No projectors found in Asset_ID sheet.</div>';
+          return;
+        }
+
+        const rowsHtml = items.map((item, idx) => {
+          const brand = item.brand ?? item.Brand ?? '-';
+          const model = item.model ?? item.Model ?? '-';
+          const assetId = item.assetId ?? item.assetName ?? item['Asset ID'] ?? item['Asset Name'] ?? '-';
+          const roomNo = item.roomNo ?? item['Room No'] ?? item.room ?? '-';
+          const campus = item.campus ?? item.campusName ?? item['Campus'] ?? item['Campus Name'] ?? '-';
+
+          return `
+            <div class="inventory-item">
+              <div class="inventory-item-header">
+                <span class="inventory-asset-id">${idx + 1}. ${escapeHtml(String(assetId))}</span>
+                <span class="inventory-brand-model">${escapeHtml(String(brand))} ${escapeHtml(String(model))}</span>
+              </div>
+              <div class="inventory-item-meta">
+                <span>Room No: <strong>${escapeHtml(String(roomNo))}</strong></span>
+                <span>Campus: <strong>${escapeHtml(String(campus))}</strong></span>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        listEl.innerHTML = rowsHtml;
+      } catch (err) {
+        totalBanner.textContent = 'Total : - Projectors';
+        listEl.innerHTML =
+          '<div class="history-empty" style="color:#991b1b;">Error loading inventory list. Please check Make.com scenario.</div>';
+      }
     }
 
     function openDamagedListView() {
@@ -1259,7 +1459,6 @@
 
       document.getElementById('fabMenuWrap').classList.remove('is-open');
 
-      // Reset form with your exact default values
       document.getElementById('registerForm').reset();
       document.getElementById('regNewAssetId').value = '';
       document.getElementById('regSerialNo').value = '';
@@ -1482,7 +1681,6 @@
         nativeBtn.textContent = '📷 Scan Projector QR';
         document.getElementById('topActionRow').style.gridTemplateColumns = '3fr 1fr';
 
-        // Automatically open Telegram's built-in QR scanner on load / reset
         setTimeout(() => {
           if (!isProcessingScan && document.getElementById('registerModal').style.display !== 'flex') {
             openTelegramQrScanner();
@@ -1698,7 +1896,6 @@
 
       document.getElementById('fabMenuWrap').classList.remove('is-open');
 
-      // Show red banner + Remarks reason & lock Discard controls if already discarded
       const isDiscarded = currentAssetCondition.toLowerCase().includes('discarded');
       const discardedBanner = document.getElementById('historyDiscardedBanner');
       const discardRow = document.getElementById('discardRow');
