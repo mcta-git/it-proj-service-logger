@@ -835,6 +835,16 @@
     </div>
   </div>
 
+  <!-- Discarded Asset Alert Pop-up Modal (Auto-shown on Scan / Manual Lookup) -->
+  <div id="discardedAlertModal" class="modal-overlay" style="z-index: 10001;">
+    <div class="modal-box">
+      <div class="modal-icon danger">!</div>
+      <h3 class="modal-title">Asset Discarded</h3>
+      <p id="discardedAlertMsg" class="modal-msg"></p>
+      <button type="button" class="btn-discard-confirm" onclick="closeDiscardedAlertModal()">Close</button>
+    </div>
+  </div>
+
   <!-- Update Room & Campus Pop-up Dialog -->
   <div id="roomModal" class="modal-overlay">
     <div class="room-modal-box">
@@ -961,6 +971,20 @@
 
     function closeDiscardConfirmModal() {
       document.getElementById('discardConfirmModal').style.display = 'none';
+    }
+
+    function showDiscardedAlertModal(assetName, condition, remarks) {
+      const condText = condition ? escapeHtml(condition) : 'Broken & Discarded';
+      const remarkHtml = remarks
+        ? `<br><br><strong>Remarks:</strong> ${escapeHtml(remarks)}`
+        : '';
+      document.getElementById('discardedAlertMsg').innerHTML =
+        `<strong>${escapeHtml(assetName)}</strong><br>Condition: <strong style="color:#dc2626;">${condText}</strong>${remarkHtml}`;
+      document.getElementById('discardedAlertModal').style.display = 'flex';
+    }
+
+    function closeDiscardedAlertModal() {
+      document.getElementById('discardedAlertModal').style.display = 'none';
     }
 
     async function confirmDiscardAsset() {
@@ -1205,6 +1229,11 @@
           document.getElementById('historyBtn').disabled = false;
           document.getElementById('updateRoomBtn').disabled = false;
           showStatus(`Name: ${data.assetName} (${data.brand} ${data.model})`, 'success');
+
+          if (currentAssetCondition.toLowerCase().includes('discarded')) {
+            showStatus(`⚠️ ${data.assetName} is ${currentAssetCondition}`, 'error');
+            showDiscardedAlertModal(data.assetName, currentAssetCondition, currentAssetRemarks);
+          }
         } else {
           document.getElementById('brand').value = '';
           document.getElementById('model').value = '';
