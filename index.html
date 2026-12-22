@@ -278,6 +278,35 @@
       color: #475569;
       font-weight: 600;
     }
+    .history-asset-meta {
+      margin: 10px 16px 0;
+      padding: 10px 12px;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 0.86rem;
+    }
+    .history-meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+    }
+    .history-meta-row:last-child {
+      margin-bottom: 0;
+    }
+    .history-meta-label {
+      color: #475569;
+      font-weight: 600;
+    }
+    .history-meta-val {
+      color: #0f172a;
+      font-weight: 700;
+    }
+    .history-meta-price {
+      color: #1d4ed8;
+      font-weight: 700;
+    }
     .history-body {
       padding: 12px 18px;
       overflow-y: auto;
@@ -668,6 +697,20 @@
         <h3>Service History</h3>
         <div id="historySubtitle" class="history-subtitle"></div>
       </div>
+      <div class="history-asset-meta">
+        <div class="history-meta-row">
+          <span class="history-meta-label">Purchased Date:</span>
+          <span id="historyPurchasedDate" class="history-meta-val">-</span>
+        </div>
+        <div class="history-meta-row">
+          <span class="history-meta-label">Age:</span>
+          <span id="historyDeviceAge" class="history-meta-val">-</span>
+        </div>
+        <div class="history-meta-row">
+          <span class="history-meta-label">Unit Price:</span>
+          <span id="historyUnitPrice" class="history-meta-price">-</span>
+        </div>
+      </div>
       <div id="historyList" class="history-body"></div>
       <div class="history-footer">
         <div class="history-total-bar">
@@ -731,6 +774,8 @@
     let isProcessingScan = false;
     let currentAssetRoom = '-';
     let currentAssetCampus = '-';
+    let currentAssetPurchasedDate = '';
+    let currentAssetPrice = '';
     let roomAutoCloseTimer = null;
     let roomCountdownInterval = null;
     let regAutoCloseTimer = null;
@@ -957,6 +1002,8 @@
 
           currentAssetRoom = fetchedRoom !== '' ? fetchedRoom : 'Not assigned';
           currentAssetCampus = fetchedCampus !== '' ? fetchedCampus : 'Not assigned';
+          currentAssetPurchasedDate = (data.purchasedDate && String(data.purchasedDate).trim() !== '') ? String(data.purchasedDate).trim() : '';
+          currentAssetPrice = (data.price && String(data.price).trim() !== '') ? String(data.price).trim() : '';
 
           document.getElementById('submitBtn').disabled = false;
           document.getElementById('historyBtn').disabled = false;
@@ -970,6 +1017,8 @@
           document.getElementById('campus').value = '';
           currentAssetRoom = '-';
           currentAssetCampus = '-';
+          currentAssetPurchasedDate = '';
+          currentAssetPrice = '';
           document.getElementById('historyBtn').disabled = true;
           document.getElementById('updateRoomBtn').disabled = true;
           showStatus(`"${scannedAssetName}" was not found in Database.`, 'error');
@@ -1076,6 +1125,8 @@
       document.getElementById('campus').value = '';
       currentAssetRoom = '-';
       currentAssetCampus = '-';
+      currentAssetPurchasedDate = '';
+      currentAssetPrice = '';
       hideStatus();
 
       const btn = document.getElementById('submitBtn');
@@ -1220,6 +1271,31 @@
       return div.innerHTML;
     }
 
+    function calculateDeviceAge(dateStr) {
+      if (!dateStr) return '-';
+      const parsed = new Date(dateStr);
+      if (isNaN(parsed.getTime())) return '-';
+
+      const today = new Date();
+      if (parsed > today) return '0 months';
+
+      let years = today.getFullYear() - parsed.getFullYear();
+      let months = today.getMonth() - parsed.getMonth();
+
+      if (today.getDate() < parsed.getDate()) {
+        months -= 1;
+      }
+      if (months < 0) {
+        years -= 1;
+        months += 12;
+      }
+
+      const parts = [];
+      if (years > 0) parts.push(`${years} ${years === 1 ? 'year' : 'years'}`);
+      if (months > 0) parts.push(`${months} ${months === 1 ? 'month' : 'months'}`);
+      return parts.length > 0 ? parts.join(', ') : 'Less than 1 month';
+    }
+
     async function openServiceHistory() {
       const assetNameVal = document.getElementById('assetName').value.trim();
       const brandVal = document.getElementById('brand').value.trim();
@@ -1227,6 +1303,13 @@
       if (!assetNameVal) return;
 
       document.getElementById('historySubtitle').textContent = `${assetNameVal} (${brandVal} ${modelVal})`;
+      document.getElementById('historyPurchasedDate').textContent = currentAssetPurchasedDate || '-';
+      document.getElementById('historyDeviceAge').textContent = calculateDeviceAge(currentAssetPurchasedDate);
+
+      const numericUnitPrice = parseFloat(String(currentAssetPrice).replace(/[^0-9.-]/g, '')) || 0;
+      document.getElementById('historyUnitPrice').textContent =
+        numericUnitPrice > 0 ? `${numericUnitPrice.toLocaleString('en-US')} MMK` : '-';
+
       document.getElementById('historyList').innerHTML = '<div class="history-empty">Loading service history...</div>';
       document.getElementById('historyCountLabel').textContent = 'Total Servicing Cost';
       document.getElementById('historyTotalCost').textContent = '...';
