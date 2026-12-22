@@ -149,7 +149,7 @@
       color: #0f172a;
     }
     .modal-msg {
-      margin: 0 0 18px;
+      margin: 0 0 14px;
       font-size: 0.92rem;
       color: #4b5563;
       line-height: 1.45;
@@ -782,7 +782,7 @@
         <div class="discard-row">
           <label class="discard-check-label">
             <input type="checkbox" id="discardConfirmCheckbox" onchange="toggleDiscardButton()">
-            <span>Mark as Broken &amp; Discarded</span>
+            <span>Mark as Broken</span>
           </label>
           <button type="button" id="discardBtn" class="btn-discard-small" disabled onclick="openDiscardConfirmModal()">Discard</button>
         </div>
@@ -798,6 +798,10 @@
       <div class="modal-icon danger">!</div>
       <h3 class="modal-title">Confirm Discard?</h3>
       <p id="discardModalMsg" class="modal-msg"></p>
+      <div class="field" style="text-align:left;">
+        <label for="discardRemarksInput">Remarks (Overwrites sheet Remark)</label>
+        <textarea id="discardRemarksInput" rows="2" placeholder="Reason for discard (e.g., Mainboard burnt, unrepairable)..."></textarea>
+      </div>
       <div id="discardStatusBox" class="reg-status" style="text-align:center;"></div>
       <div class="room-btn-row">
         <button type="button" class="btn-room-cancel" onclick="closeDiscardConfirmModal()">Cancel</button>
@@ -915,6 +919,7 @@
 
       document.getElementById('discardModalMsg').innerHTML =
         `Are you sure you want to mark <strong>${escapeHtml(assetNameVal)}</strong> as <strong>Broken &amp; Discarded</strong>?`;
+      document.getElementById('discardRemarksInput').value = '';
 
       const statusBox = document.getElementById('discardStatusBox');
       statusBox.textContent = '';
@@ -933,6 +938,7 @@
 
     async function confirmDiscardAsset() {
       const assetNameVal = document.getElementById('assetName').value.trim();
+      const remarksVal = document.getElementById('discardRemarksInput').value.trim();
       const btn = document.getElementById('confirmDiscardBtn');
       const statusBox = document.getElementById('discardStatusBox');
 
@@ -944,7 +950,8 @@
       const body = new URLSearchParams({
         action: 'discardAsset',
         assetName: assetNameVal,
-        condition: 'Broken & Discarded'
+        condition: 'Broken & Discarded',
+        remarks: remarksVal
       });
 
       try {
