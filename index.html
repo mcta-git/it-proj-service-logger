@@ -807,7 +807,7 @@
         <div id="discardRow" class="discard-row">
           <label class="discard-check-label">
             <input type="checkbox" id="discardConfirmCheckbox" onchange="toggleDiscardButton()">
-            <span>Mark as Broken</span>
+            <span>Mark as Damaged</span>
           </label>
           <button type="button" id="discardBtn" class="btn-discard-small" disabled onclick="openDiscardConfirmModal()">Discard</button>
         </div>
@@ -821,10 +821,10 @@
   <div id="discardConfirmModal" class="modal-overlay" style="z-index: 10000;">
     <div class="modal-box">
       <div class="modal-icon danger">!</div>
-      <h3 class="modal-title">Confirm Discard?</h3>
+      <h3 class="modal-title">Confirm Damage?</h3>
       <p id="discardModalMsg" class="modal-msg"></p>
       <div class="field" style="text-align:left;">
-        <label for="discardRemarksInput">Remarks (Overwrites sheet Remark)</label>
+        <label for="discardRemarksInput">Remarks</label>
         <textarea id="discardRemarksInput" rows="2" placeholder="Reason for discard (e.g., Mainboard burnt, unrepairable)..."></textarea>
       </div>
       <div id="discardStatusBox" class="reg-status" style="text-align:center;"></div>
@@ -839,7 +839,7 @@
   <div id="discardedAlertModal" class="modal-overlay" style="z-index: 10001;">
     <div class="modal-box">
       <div class="modal-icon danger">!</div>
-      <h3 class="modal-title">Asset Broken</h3>
+      <h3 class="modal-title">Asset Discarded</h3>
       <p id="discardedAlertMsg" class="modal-msg"></p>
       <button type="button" class="btn-discard-confirm" onclick="closeDiscardedAlertModal()">Close</button>
     </div>
@@ -955,7 +955,7 @@
       if (!assetNameVal) return;
 
       document.getElementById('discardModalMsg').innerHTML =
-        `Are you sure you want to mark <strong>${escapeHtml(assetNameVal)}</strong> as <strong>Broken &amp; Discarded</strong>?`;
+        `Are you sure you want to mark <strong>${escapeHtml(assetNameVal)}</strong> as <strong>Damaged &amp; Discarded</strong>?`;
       document.getElementById('discardRemarksInput').value = '';
 
       const statusBox = document.getElementById('discardStatusBox');
@@ -974,7 +974,7 @@
     }
 
     function showDiscardedAlertModal(assetName, condition, remarks) {
-      const condText = condition ? escapeHtml(condition) : 'Broken & Discarded';
+      const condText = condition ? escapeHtml(condition) : 'Damaged & Discarded';
       const remarkHtml = remarks
         ? `<br><br><strong>Remarks:</strong> ${escapeHtml(remarks)}`
         : '';
@@ -1001,7 +1001,7 @@
       const body = new URLSearchParams({
         action: 'discardAsset',
         assetName: assetNameVal,
-        condition: 'Broken & Discarded',
+        condition: 'Damaged & Discarded',
         remarks: remarksVal
       });
 
@@ -1011,10 +1011,10 @@
         const result = rawText === 'Accepted' ? { success: true } : JSON.parse(rawText);
 
         if (result.success) {
-          currentAssetCondition = 'Broken & Discarded';
+          currentAssetCondition = 'Damaged & Discarded';
           if (remarksVal) currentAssetRemarks = remarksVal;
 
-          statusBox.textContent = `${assetNameVal} marked as "Broken & Discarded".`;
+          statusBox.textContent = `${assetNameVal} marked as "Damaged & Discarded".`;
           statusBox.className = 'reg-status success';
           btn.textContent = 'Done ✓';
 
@@ -1024,7 +1024,7 @@
           setTimeout(() => {
             closeDiscardConfirmModal();
             closeHistoryModal();
-            showStatus(`${assetNameVal} marked as Broken & Discarded.`, 'error');
+            showStatus(`${assetNameVal} marked as Damaged & Discarded.`, 'error');
           }, 1500);
         } else {
           throw new Error('Discard update failed');
@@ -1542,7 +1542,7 @@
         const reasonHtml = currentAssetRemarks
           ? `<span class="history-discarded-reason">Remark: ${escapeHtml(currentAssetRemarks)}</span>`
           : '';
-        discardedBanner.innerHTML = `⚠️ ${escapeHtml(assetNameVal)} is Discarded as Broken${reasonHtml}`;
+        discardedBanner.innerHTML = `⚠️ ${escapeHtml(assetNameVal)} is Discarded as Damaged${reasonHtml}`;
         discardedBanner.style.display = 'block';
         discardCheckbox.checked = true;
         discardCheckbox.disabled = true;
