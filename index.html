@@ -282,6 +282,26 @@
       color: #475569;
       font-weight: 600;
     }
+    .history-discarded-banner {
+      display: none;
+      margin: 10px 16px 0;
+      padding: 10px 12px;
+      background: #fee2e2;
+      border: 1px solid #f87171;
+      color: #991b1b;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      text-align: center;
+      line-height: 1.4;
+    }
+    .history-discarded-reason {
+      display: block;
+      margin-top: 4px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: #7f1d1d;
+    }
     .history-asset-meta {
       margin: 10px 16px 0;
       padding: 10px 12px;
@@ -378,6 +398,10 @@
       gap: 8px;
       margin-bottom: 10px;
       padding: 6px 2px;
+    }
+    .discard-row.is-disabled {
+      opacity: 0.5;
+      pointer-events: none;
     }
     .discard-check-label {
       display: flex;
@@ -757,6 +781,7 @@
         <h3>Service History</h3>
         <div id="historySubtitle" class="history-subtitle"></div>
       </div>
+      <div id="historyDiscardedBanner" class="history-discarded-banner"></div>
       <div class="history-asset-meta">
         <div class="history-meta-row">
           <span class="history-meta-label">Purchased Date:</span>
@@ -779,7 +804,7 @@
         </div>
 
         <!-- Mandatory Checkbox + Small Discard Button -->
-        <div class="discard-row">
+        <div id="discardRow" class="discard-row">
           <label class="discard-check-label">
             <input type="checkbox" id="discardConfirmCheckbox" onchange="toggleDiscardButton()">
             <span>Mark as Broken</span>
@@ -864,6 +889,8 @@
     let currentAssetCampus = '-';
     let currentAssetPurchasedDate = '';
     let currentAssetPrice = '';
+    let currentAssetCondition = '';
+    let currentAssetRemarks = '';
     let roomAutoCloseTimer = null;
     let roomCountdownInterval = null;
     let regAutoCloseTimer = null;
@@ -960,6 +987,9 @@
         const result = rawText === 'Accepted' ? { success: true } : JSON.parse(rawText);
 
         if (result.success) {
+          currentAssetCondition = 'Broken & Discarded';
+          if (remarksVal) currentAssetRemarks = remarksVal;
+
           statusBox.textContent = `${assetNameVal} marked as "Broken & Discarded".`;
           statusBox.className = 'reg-status success';
           btn.textContent = 'Done ✓';
@@ -1168,6 +1198,8 @@
           currentAssetCampus = fetchedCampus !== '' ? fetchedCampus : 'Not assigned';
           currentAssetPurchasedDate = (data.purchasedDate && String(data.purchasedDate).trim() !== '') ? String(data.purchasedDate).trim() : '';
           currentAssetPrice = (data.price && String(data.price).trim() !== '') ? String(data.price).trim() : '';
+          currentAssetCondition = (data.condition && String(data.condition).trim() !== '') ? String(data.condition).trim() : '';
+          currentAssetRemarks = (data.remarks && String(data.remarks).trim() !== '') ? String(data.remarks).trim() : '';
 
           document.getElementById('submitBtn').disabled = false;
           document.getElementById('historyBtn').disabled = false;
@@ -1183,6 +1215,8 @@
           currentAssetCampus = '-';
           currentAssetPurchasedDate = '';
           currentAssetPrice = '';
+          currentAssetCondition = '';
+          currentAssetRemarks = '';
           document.getElementById('historyBtn').disabled = true;
           document.getElementById('updateRoomBtn').disabled = true;
           showStatus(`"${scannedAssetName}" was not found in Database.`, 'error');
@@ -1291,6 +1325,8 @@
       currentAssetCampus = '-';
       currentAssetPurchasedDate = '';
       currentAssetPrice = '';
+      currentAssetCondition = '';
+      currentAssetRemarks = '';
       hideStatus();
 
       const btn = document.getElementById('submitBtn');
@@ -1466,9 +1502,31 @@
       const modelVal = document.getElementById('model').value.trim();
       if (!assetNameVal) return;
 
-      // Reset Discard checkbox & keep Discard button locked on open
-      document.getElementById('discardConfirmCheckbox').checked = false;
-      document.getElementById('discardBtn').disabled = true;
+      // Show red banner + Remarks reason & lock Discard controls if already discarded
+      const isDiscarded = currentAssetCondition.toLowerCase().includes('discarded');
+      const discardedBanner = document.getElementById('historyDiscardedBanner');
+      const discardRow = document.getElementById('discardRow');
+      const discardCheckbox = document.getElementById('discardConfirmCheckbox');
+      const discardBtn = document.getElementById('discardBtn');
+
+      if (isDiscarded) {
+        const reasonHtml = currentAssetRemarks
+          ? `<span class="history-discarded-reason">Remark: ${escapeHtml(currentAssetRemarks)}</span>`
+          : '';
+        discardedBanner.innerHTML = `⚠️ ${escapeHtml(assetNameVal)} is Discarded as Broken${reasonHtml}`;
+        discardedBanner.style.display = 'block';
+        discardCheckbox.checked = true;
+        discardCheckbox.disabled = true;
+        discardBtn.disabled = true;
+        discardRow.classList.add('is-disabled');
+      } else {
+        discardedBanner.style.display = 'none';
+        discardedBanner.innerHTML = '';
+        discardCheckbox.checked = false;
+        discardCheckbox.disabled = false;
+        discardBtn.disabled = true;
+        discardRow.classList.remove('is-disabled');
+      }
 
       document.getElementById('historySubtitle').textContent = `${assetNameVal} (${brandVal} ${modelVal})`;
       document.getElementById('historyPurchasedDate').textContent = currentAssetPurchasedDate || '-';
