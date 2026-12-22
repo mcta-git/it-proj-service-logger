@@ -1110,7 +1110,7 @@
     const WEBHOOK_URL = 'https://hook.us2.make.com/g1i8uavahn4fa5e8588vhmyztve237l4';
     const ASSET_PREFIX = 'MCTA-IT PROJ_';
 
-    // Paste your SHA-256 hash inside the quotes below:
+    // Your SHA-256 hash for Inventory password:
     const INVENTORY_PASSWORD_HASH = 'f1c47c56a4430914527bda846a0fdaff9b4ebdc2b9746acff5ef15789c76c5fc';
 
     let html5QrCode;
@@ -1239,11 +1239,11 @@
         }
 
         const rowsHtml = items.map((item, idx) => {
-          const brand = item.brand ?? item.Brand ?? '-';
-          const model = item.model ?? item.Model ?? '-';
-          const assetId = item.assetId ?? item.assetName ?? item['Asset ID'] ?? item['Asset Name'] ?? '-';
-          const roomNo = item.roomNo ?? item['Room No'] ?? item.room ?? '-';
-          const campus = item.campus ?? item.campusName ?? item['Campus'] ?? item['Campus Name'] ?? '-';
+          const brand = item['1'] ?? item.brand ?? item.Brand ?? '-';
+          const model = item['2'] ?? item.model ?? item.Model ?? '-';
+          const assetId = item['3'] ?? item.assetId ?? item.assetName ?? item['Asset ID'] ?? '-';
+          const roomNo = item['5'] ?? item.roomNo ?? item['Room No'] ?? '-';
+          const campus = item['6'] ?? item.campus ?? item.campusName ?? item['Campus'] ?? '-';
 
           return `
             <div class="inventory-item">
