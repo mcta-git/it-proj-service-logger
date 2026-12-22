@@ -139,6 +139,10 @@
       font-size: 28px;
       font-weight: bold;
     }
+    .modal-icon.danger {
+      background: #fee2e2;
+      color: #dc2626;
+    }
     .modal-title {
       margin: 0 0 8px;
       font-size: 1.2rem;
@@ -365,6 +369,62 @@
       font-size: 0.92rem;
       font-weight: 700;
     }
+
+    /* Discard Checkbox + Small Button Row */
+    .discard-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding: 6px 2px;
+    }
+    .discard-check-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0;
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: #475569;
+      cursor: pointer;
+      user-select: none;
+    }
+    .discard-check-label input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      padding: 0;
+      cursor: pointer;
+      accent-color: #dc2626;
+    }
+    .btn-discard-small {
+      width: auto;
+      margin-top: 0;
+      padding: 5px 12px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: #dc2626;
+      color: #fff;
+      border-radius: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .btn-discard-small:disabled {
+      background: #fca5a5;
+      color: #7f1d1d;
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .btn-discard-confirm {
+      background: #dc2626;
+      margin-top: 0;
+    }
+    .btn-discard-confirm:disabled {
+      background: #fca5a5;
+      color: #7f1d1d;
+    }
+
     .history-close-btn {
       background: #334155;
       margin-top: 0;
@@ -717,7 +777,31 @@
           <span id="historyCountLabel">Total Servicing Cost</span>
           <span id="historyTotalCost">0 MMK</span>
         </div>
+
+        <!-- Mandatory Checkbox + Small Discard Button -->
+        <div class="discard-row">
+          <label class="discard-check-label">
+            <input type="checkbox" id="discardConfirmCheckbox" onchange="toggleDiscardButton()">
+            <span>Mark as Broken &amp; Discarded</span>
+          </label>
+          <button type="button" id="discardBtn" class="btn-discard-small" disabled onclick="openDiscardConfirmModal()">Discard</button>
+        </div>
+
         <button type="button" class="history-close-btn" onclick="closeHistoryModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Discard Confirmation Pop-up Modal -->
+  <div id="discardConfirmModal" class="modal-overlay" style="z-index: 10000;">
+    <div class="modal-box">
+      <div class="modal-icon danger">!</div>
+      <h3 class="modal-title">Confirm Discard?</h3>
+      <p id="discardModalMsg" class="modal-msg"></p>
+      <div id="discardStatusBox" class="reg-status" style="text-align:center;"></div>
+      <div class="room-btn-row">
+        <button type="button" class="btn-room-cancel" onclick="closeDiscardConfirmModal()">Cancel</button>
+        <button type="button" id="confirmDiscardBtn" class="btn-discard-confirm" onclick="confirmDiscardAsset()">Yes, Discard</button>
       </div>
     </div>
   </div>
@@ -817,6 +901,79 @@
       const box = document.getElementById('regStatusBox');
       box.textContent = msg;
       box.className = 'reg-status ' + type;
+    }
+
+    /* ================= DISCARD ASSET ================= */
+    function toggleDiscardButton() {
+      const isChecked = document.getElementById('discardConfirmCheckbox').checked;
+      document.getElementById('discardBtn').disabled = !isChecked;
+    }
+
+    function openDiscardConfirmModal() {
+      const assetNameVal = document.getElementById('assetName').value.trim();
+      if (!assetNameVal) return;
+
+      document.getElementById('discardModalMsg').innerHTML =
+        `Are you sure you want to mark <strong>${escapeHtml(assetNameVal)}</strong> as <strong>Broken &amp; Discarded</strong>?`;
+
+      const statusBox = document.getElementById('discardStatusBox');
+      statusBox.textContent = '';
+      statusBox.className = 'reg-status';
+
+      const btn = document.getElementById('confirmDiscardBtn');
+      btn.disabled = false;
+      btn.textContent = 'Yes, Discard';
+
+      document.getElementById('discardConfirmModal').style.display = 'flex';
+    }
+
+    function closeDiscardConfirmModal() {
+      document.getElementById('discardConfirmModal').style.display = 'none';
+    }
+
+    async function confirmDiscardAsset() {
+      const assetNameVal = document.getElementById('assetName').value.trim();
+      const btn = document.getElementById('confirmDiscardBtn');
+      const statusBox = document.getElementById('discardStatusBox');
+
+      btn.disabled = true;
+      btn.textContent = 'Updating...';
+      statusBox.textContent = '';
+      statusBox.className = 'reg-status';
+
+      const body = new URLSearchParams({
+        action: 'discardAsset',
+        assetName: assetNameVal,
+        condition: 'Broken & Discarded'
+      });
+
+      try {
+        const res = await fetch(WEBHOOK_URL, { method: 'POST', body });
+        const rawText = await res.text();
+        const result = rawText === 'Accepted' ? { success: true } : JSON.parse(rawText);
+
+        if (result.success) {
+          statusBox.textContent = `${assetNameVal} marked as "Broken & Discarded".`;
+          statusBox.className = 'reg-status success';
+          btn.textContent = 'Done ✓';
+
+          document.getElementById('discardConfirmCheckbox').checked = false;
+          document.getElementById('discardBtn').disabled = true;
+
+          setTimeout(() => {
+            closeDiscardConfirmModal();
+            closeHistoryModal();
+            showStatus(`${assetNameVal} marked as Broken & Discarded.`, 'error');
+          }, 1500);
+        } else {
+          throw new Error('Discard update failed');
+        }
+      } catch (err) {
+        statusBox.textContent = 'Error updating Condition in sheet. Check Make.com.';
+        statusBox.className = 'reg-status error';
+        btn.disabled = false;
+        btn.textContent = 'Yes, Discard';
+      }
     }
 
     /* ================= REGISTER NEW ASSET (SNAP PHOTO ONLY) ================= */
@@ -1301,6 +1458,10 @@
       const brandVal = document.getElementById('brand').value.trim();
       const modelVal = document.getElementById('model').value.trim();
       if (!assetNameVal) return;
+
+      // Reset Discard checkbox & keep Discard button locked on open
+      document.getElementById('discardConfirmCheckbox').checked = false;
+      document.getElementById('discardBtn').disabled = true;
 
       document.getElementById('historySubtitle').textContent = `${assetNameVal} (${brandVal} ${modelVal})`;
       document.getElementById('historyPurchasedDate').textContent = currentAssetPurchasedDate || '-';
