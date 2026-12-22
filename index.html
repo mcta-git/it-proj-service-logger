@@ -21,6 +21,116 @@
     button:disabled { background: #93c5fd; cursor: not-allowed; }
     .btn-secondary { background: #4b5563; margin-bottom: 12px; }
 
+    /* Card Header + Responsive Floating Dot Menu */
+    .card-header {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      min-height: 36px;
+    }
+    .card-header h2 {
+      margin: 0;
+      padding-right: 46px;
+    }
+    .fab-menu-wrap {
+      position: absolute;
+      top: 0;
+      right: 0;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      z-index: 50;
+      /* Hidden until auto QR scan finishes/closes */
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.85);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .fab-menu-wrap.is-visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1);
+    }
+    .fab-slide-items {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-right: 8px;
+      overflow: hidden;
+      max-width: 0;
+      opacity: 0;
+      transform: translateX(18px);
+      pointer-events: none;
+      transition: max-width 0.3s ease, opacity 0.25s ease, transform 0.3s ease;
+      white-space: nowrap;
+    }
+    .fab-menu-wrap.is-open .fab-slide-items {
+      max-width: 260px;
+      opacity: 1;
+      transform: translateX(0);
+      pointer-events: auto;
+    }
+    .fab-action-btn {
+      width: auto;
+      margin: 0;
+      padding: 7px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: none;
+      color: #fff;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.16);
+      white-space: nowrap;
+    }
+    .fab-action-btn.inventory {
+      background: #16a34a;
+    }
+    .fab-action-btn.inventory:hover {
+      background: #15803d;
+    }
+    .fab-action-btn.damaged {
+      background: #dc2626;
+    }
+    .fab-action-btn.damaged:hover {
+      background: #b91c1c;
+    }
+    .fab-dot-btn {
+      width: 34px;
+      height: 34px;
+      margin: 0;
+      padding: 0;
+      border-radius: 50%;
+      background: #16a34a;
+      color: #fff;
+      border: none;
+      font-size: 1.15rem;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(22, 163, 74, 0.35);
+      transition: background 0.2s ease, transform 0.2s ease;
+      flex-shrink: 0;
+    }
+    .fab-menu-wrap.is-open .fab-dot-btn {
+      background: #dc2626;
+      box-shadow: 0 2px 8px rgba(220, 38, 38, 0.35);
+      transform: rotate(90deg);
+    }
+    @media (max-width: 380px) {
+      .fab-action-btn {
+        padding: 6px 9px;
+        font-size: 0.74rem;
+      }
+      .fab-menu-wrap.is-open .fab-slide-items {
+        max-width: 220px;
+      }
+    }
+
     /* Top Row: Scan Projector QR (3 parts) + Register (1 part) */
     .top-action-row {
       display: grid;
@@ -543,7 +653,17 @@
 </head>
 <body>
   <div class="card">
-    <h2>Projector Repair Log</h2>
+    <div class="card-header">
+      <h2>Projector Repair Log</h2>
+      <div id="fabMenuWrap" class="fab-menu-wrap">
+        <div class="fab-slide-items">
+          <button type="button" class="fab-action-btn inventory" onclick="openInventoryView()">📦 Inventory</button>
+          <button type="button" class="fab-action-btn damaged" onclick="openDamagedListView()">⚠️ Damaged List</button>
+        </div>
+        <button type="button" id="fabDotBtn" class="fab-dot-btn" aria-label="Open menu" onclick="toggleFabMenu(event)">⋮</button>
+      </div>
+    </div>
+
     <div id="statusBox" class="status"></div>
 
     <!-- Top Action Row: Scan Projector QR (3fr) + Register (1fr) -->
@@ -821,7 +941,7 @@
   <div id="discardConfirmModal" class="modal-overlay" style="z-index: 10000;">
     <div class="modal-box">
       <div class="modal-icon danger">!</div>
-      <h3 class="modal-title">Confirm Damage?</h3>
+      <h3 class="modal-title">Confirm Damaged?</h3>
       <p id="discardModalMsg" class="modal-msg"></p>
       <div class="field" style="text-align:left;">
         <label for="discardRemarksInput">Remarks</label>
@@ -839,7 +959,7 @@
   <div id="discardedAlertModal" class="modal-overlay" style="z-index: 10001;">
     <div class="modal-box">
       <div class="modal-icon danger">!</div>
-      <h3 class="modal-title">Asset Damaged</h3>
+      <h3 class="modal-title">Asset Discarded</h3>
       <p id="discardedAlertMsg" class="modal-msg"></p>
       <button type="button" class="btn-discard-confirm" onclick="closeDiscardedAlertModal()">Close</button>
     </div>
@@ -908,6 +1028,39 @@
     if (window.Telegram && window.Telegram.WebApp) {
       window.Telegram.WebApp.ready();
       window.Telegram.WebApp.expand();
+      if (typeof window.Telegram.WebApp.onEvent === 'function') {
+        window.Telegram.WebApp.onEvent('scanQrPopupClosed', showFloatingMenu);
+      }
+    }
+
+    /* ================= FLOATING DOT MENU ================= */
+    function showFloatingMenu() {
+      const wrap = document.getElementById('fabMenuWrap');
+      if (wrap) wrap.classList.add('is-visible');
+    }
+
+    function toggleFabMenu(event) {
+      event.stopPropagation();
+      const wrap = document.getElementById('fabMenuWrap');
+      if (wrap) wrap.classList.toggle('is-open');
+    }
+
+    // Close menu when tapping/clicking anywhere outside it
+    document.addEventListener('click', (e) => {
+      const wrap = document.getElementById('fabMenuWrap');
+      if (wrap && !wrap.contains(e.target)) {
+        wrap.classList.remove('is-open');
+      }
+    });
+
+    function openInventoryView() {
+      document.getElementById('fabMenuWrap').classList.remove('is-open');
+      showStatus('Inventory button clicked (ready to connect to your sheet list).', 'info');
+    }
+
+    function openDamagedListView() {
+      document.getElementById('fabMenuWrap').classList.remove('is-open');
+      showStatus('Damaged List button clicked (ready to connect to your sheet list).', 'info');
     }
 
     function getTodayMyanmarDate() {
@@ -1100,6 +1253,8 @@
         if (html5QrCode) await html5QrCode.stop();
       } catch (e) {}
 
+      document.getElementById('fabMenuWrap').classList.remove('is-open');
+
       // Reset form with your exact default values
       document.getElementById('registerForm').reset();
       document.getElementById('regNewAssetId').value = '';
@@ -1254,6 +1409,7 @@
         showStatus('Connection error. Make sure your Make.com scenario is ON.', 'error');
       } finally {
         isProcessingScan = false;
+        showFloatingMenu();
       }
     }
 
@@ -1263,6 +1419,7 @@
 
     function openTelegramQrScanner() {
       if (isProcessingScan) return;
+      document.getElementById('fabMenuWrap').classList.remove('is-open');
       const tg = window.Telegram.WebApp;
       tg.showScanQrPopup({ text: 'Point camera at projector QR' }, function (scannedText) {
         if (scannedText && scannedText.trim() !== '') {
@@ -1277,6 +1434,7 @@
     }
 
     function openManualModal() {
+      document.getElementById('fabMenuWrap').classList.remove('is-open');
       const input = document.getElementById('manualDigitsInput');
       const errorMsg = document.getElementById('manualErrorMsg');
       input.value = '';
@@ -1325,6 +1483,7 @@
           if (!isProcessingScan && document.getElementById('registerModal').style.display !== 'flex') {
             openTelegramQrScanner();
           }
+          showFloatingMenu();
         }, 300);
         return;
       }
@@ -1339,7 +1498,8 @@
         { facingMode: "environment" },
         { fps: 10, qrbox: { width: 240, height: 240 } },
         onScanSuccess
-      ).catch(err => showStatus('Camera permission required: ' + err, 'error'));
+      ).catch(err => showStatus('Camera permission required: ' + err, 'error'))
+       .finally(() => showFloatingMenu());
     }
 
     function resetAndScan() {
@@ -1401,6 +1561,7 @@
       if (!assetNameVal) return;
 
       clearRoomTimers();
+      document.getElementById('fabMenuWrap').classList.remove('is-open');
       document.getElementById('roomModalSubtitle').textContent = `${assetNameVal} (${brandVal} ${modelVal})`;
       document.getElementById('currentRoomDisplay').textContent = currentAssetRoom;
       document.getElementById('currentCampusDisplay').textContent = currentAssetCampus;
@@ -1530,6 +1691,8 @@
       const brandVal = document.getElementById('brand').value.trim();
       const modelVal = document.getElementById('model').value.trim();
       if (!assetNameVal) return;
+
+      document.getElementById('fabMenuWrap').classList.remove('is-open');
 
       // Show red banner + Remarks reason & lock Discard controls if already discarded
       const isDiscarded = currentAssetCondition.toLowerCase().includes('discarded');
