@@ -68,7 +68,7 @@
       white-space: nowrap;
     }
     .fab-menu-wrap.is-open .fab-slide-items {
-      max-width: 260px;
+      max-width: 340px;
       opacity: 1;
       transform: translateX(0);
       pointer-events: auto;
@@ -91,6 +91,12 @@
     }
     .fab-action-btn.inventory:hover {
       background: #15803d;
+    }
+    .fab-action-btn.at-service {
+      background: #d97706;
+    }
+    .fab-action-btn.at-service:hover {
+      background: #b45309;
     }
     .fab-action-btn.damaged {
       background: #dc2626;
@@ -125,10 +131,10 @@
     @media (max-width: 380px) {
       .fab-action-btn {
         padding: 6px 9px;
-        font-size: 0.74rem;
+        font-size: 0.72rem;
       }
       .fab-menu-wrap.is-open .fab-slide-items {
-        max-width: 220px;
+        max-width: 310px;
       }
     }
 
@@ -803,6 +809,7 @@
   <div id="fabMenuWrap" class="fab-menu-wrap">
     <div class="fab-slide-items">
       <button type="button" class="fab-action-btn inventory" onclick="openInventoryView()">📦 Inventory</button>
+      <button type="button" class="fab-action-btn at-service" onclick="openAtServiceListView()">🛠️ At Service</button>
       <button type="button" class="fab-action-btn damaged" onclick="openDamagedListView()">⚠️ Damaged List</button>
     </div>
     <button type="button" id="fabDotBtn" class="fab-dot-btn" aria-label="Open menu" onclick="toggleFabMenu(event)">⋮</button>
@@ -945,6 +952,21 @@
       <div id="inventoryList" class="history-body"></div>
       <div class="history-footer">
         <button type="button" class="history-close-btn" onclick="closeInventoryModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- At Service List Pop-up Dialog -->
+  <div id="atServiceModal" class="modal-overlay">
+    <div class="history-modal-box">
+      <div class="history-header">
+        <h3>Devices At Service Center</h3>
+        <div class="history-subtitle">Projectors currently marked as "At Service"</div>
+      </div>
+      <div id="atServiceTotalBanner" class="inventory-total-banner" style="background:#fef3c7; border-color:#fcd34d; color:#92400e;">Total : ... At Service</div>
+      <div id="atServiceList" class="history-body"></div>
+      <div class="history-footer">
+        <button type="button" class="history-close-btn" onclick="closeAtServiceModal()">Close</button>
       </div>
     </div>
   </div>
@@ -1419,6 +1441,67 @@
         totalBanner.textContent = 'Total : - Projectors';
         listEl.innerHTML =
           '<div class="history-empty" style="color:#991b1b;">Error loading inventory list. Please check Make.com scenario.</div>';
+      }
+    }
+
+    /* ================= AT SERVICE LIST (NO PASSWORD) ================= */
+    function closeAtServiceModal() {
+      document.getElementById('atServiceModal').style.display = 'none';
+    }
+
+    async function openAtServiceListView() {
+      document.getElementById('fabMenuWrap').classList.remove('is-open');
+      const totalBanner = document.getElementById('atServiceTotalBanner');
+      const listEl = document.getElementById('atServiceList');
+
+      totalBanner.textContent = 'Total : ... At Service';
+      listEl.innerHTML = '<div class="history-empty">Loading devices at service center...</div>';
+      document.getElementById('atServiceModal').style.display = 'flex';
+
+      try {
+        // Reuses your existing 'inventory' route and filters for "At Service"
+        const body = new URLSearchParams({ action: 'inventory' });
+        const res = await fetch(WEBHOOK_URL, { method: 'POST', body });
+        const rawText = await res.text();
+        const parsed = rawText === 'Accepted' ? [] : JSON.parse(rawText);
+        const allItems = Array.isArray(parsed)
+          ? parsed
+          : (Array.isArray(parsed.items) ? parsed.items : (Array.isArray(parsed.inventory) ? parsed.inventory : []));
+
+        const atServiceItems = allItems.filter((item) => {
+          const roomNo = String(item['5'] ?? item.roomNo ?? item['Room No'] ?? '').trim().toLowerCase();
+          return roomNo === 'at service';
+        });
+
+        const totalCount = atServiceItems.length;
+        totalBanner.textContent = `Total : ${totalCount} ${totalCount === 1 ? 'Device' : 'Devices'} At Service`;
+
+        if (totalCount === 0) {
+          listEl.innerHTML = '<div class="history-empty">No projectors are currently at the service center.</div>';
+          return;
+        }
+
+        // Only displays Asset ID, Brand, and Model
+        const rowsHtml = atServiceItems.map((item, idx) => {
+          const brand = item['1'] ?? item.brand ?? item.Brand ?? '-';
+          const model = item['2'] ?? item.model ?? item.Model ?? '-';
+          const assetId = item['3'] ?? item.assetId ?? item.assetName ?? item['Asset ID'] ?? '-';
+
+          return `
+            <div class="inventory-item">
+              <div class="inventory-item-header">
+                <span class="inventory-asset-id">${idx + 1}. ${escapeHtml(String(assetId))}</span>
+                <span class="inventory-brand-model" style="color:#b45309;">${escapeHtml(String(brand))} ${escapeHtml(String(model))}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        listEl.innerHTML = rowsHtml;
+      } catch (err) {
+        totalBanner.textContent = 'Total : - At Service';
+        listEl.innerHTML =
+          '<div class="history-empty" style="color:#991b1b;">Error loading list. Please check Make.com scenario.</div>';
       }
     }
 
