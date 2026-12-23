@@ -973,6 +973,14 @@
       <div class="modal-icon danger">!</div>
       <h3 class="modal-title">Discard To Be Sold?</h3>
       <p id="confirmSoldMsg" class="modal-msg"></p>
+      <div class="field" style="text-align:left;">
+        <label for="soldPasswordInput">Password *</label>
+        <div class="password-wrap">
+          <input type="password" id="soldPasswordInput" placeholder="Enter password..." autocomplete="off">
+          <button type="button" id="toggleSoldPwBtn" class="btn-toggle-pw" aria-label="Show password" onclick="toggleSoldPassword()">👁️</button>
+        </div>
+        <div id="soldPasswordError" class="manual-error-text">Incorrect password. Please try again.</div>
+      </div>
       <div id="soldStatusBox" class="reg-status" style="text-align:center;"></div>
       <div class="room-btn-row">
         <button type="button" id="cancelSoldBtn" class="btn-room-cancel" onclick="closeConfirmSoldModal()">Cancel</button>
@@ -1236,7 +1244,7 @@
     const WEBHOOK_URL = 'https://hook.us2.make.com/g1i8uavahn4fa5e8588vhmyztve237l4';
     const ASSET_PREFIX = 'MCTA-IT PROJ_';
 
-    // Your SHA-256 hash for Inventory password:
+    // Your SHA-256 hash for Inventory & Discard To Be Sold password:
     const INVENTORY_PASSWORD_HASH = 'f1c47c56a4430914527bda846a0fdaff9b4ebdc2b9746acff5ef15789c76c5fc';
 
     let html5QrCode;
@@ -1483,6 +1491,15 @@
       }
     }
 
+    function toggleSoldPassword() {
+      const input = document.getElementById('soldPasswordInput');
+      const btn = document.getElementById('toggleSoldPwBtn');
+      const isHidden = input.type === 'password';
+      input.type = isHidden ? 'text' : 'password';
+      btn.textContent = isHidden ? '🙈' : '👁️';
+      btn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
+    }
+
     function openConfirmSoldModal() {
       const checkedBoxes = Array.from(document.querySelectorAll('.damaged-checkbox:checked'));
       if (checkedBoxes.length === 0) return;
@@ -1501,12 +1518,21 @@
       statusBox.textContent = '';
       statusBox.className = 'reg-status';
 
+      const pwInput = document.getElementById('soldPasswordInput');
+      pwInput.value = '';
+      pwInput.type = 'password';
+      const toggleBtn = document.getElementById('toggleSoldPwBtn');
+      toggleBtn.textContent = '👁️';
+      toggleBtn.setAttribute('aria-label', 'Show password');
+      document.getElementById('soldPasswordError').style.display = 'none';
+
       document.getElementById('cancelSoldBtn').disabled = false;
       const confirmBtn = document.getElementById('confirmSoldBtn');
       confirmBtn.disabled = false;
       confirmBtn.textContent = 'Confirm';
 
       document.getElementById('confirmSoldModal').style.display = 'flex';
+      setTimeout(() => pwInput.focus(), 50);
     }
 
     function closeConfirmSoldModal() {
@@ -1517,6 +1543,17 @@
       const checkedBoxes = Array.from(document.querySelectorAll('.damaged-checkbox:checked'));
       if (checkedBoxes.length === 0) return;
 
+      const pwInput = document.getElementById('soldPasswordInput');
+      const pwErr = document.getElementById('soldPasswordError');
+      const enteredPw = pwInput.value.trim();
+
+      if (!enteredPw) {
+        pwErr.textContent = 'Please enter the password.';
+        pwErr.style.display = 'block';
+        pwInput.focus();
+        return;
+      }
+
       const confirmBtn = document.getElementById('confirmSoldBtn');
       const cancelBtn = document.getElementById('cancelSoldBtn');
       const statusBox = document.getElementById('soldStatusBox');
@@ -1524,6 +1561,31 @@
 
       confirmBtn.disabled = true;
       cancelBtn.disabled = true;
+      pwErr.style.display = 'none';
+      confirmBtn.textContent = 'Checking...';
+
+      try {
+        const enteredHash = await sha256Hex(enteredPw);
+        const targetHash = INVENTORY_PASSWORD_HASH.trim().toLowerCase();
+
+        if (enteredHash !== targetHash) {
+          pwErr.textContent = 'Incorrect password. Please try again.';
+          pwErr.style.display = 'block';
+          pwInput.select();
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = 'Confirm';
+          cancelBtn.disabled = false;
+          return;
+        }
+      } catch (err) {
+        pwErr.textContent = 'Unable to verify password in this browser.';
+        pwErr.style.display = 'block';
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = 'Confirm';
+        cancelBtn.disabled = false;
+        return;
+      }
+
       let successCount = 0;
 
       try {
