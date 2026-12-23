@@ -15,7 +15,7 @@
     label { display: block; font-size: 0.84rem; font-weight: 600; margin-bottom: 4px; color: #374151; }
     .hint { font-weight: 400; color: #6b7280; font-size: 0.78rem; }
     input, select, textarea { width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 0.96rem; box-sizing: border-box; background: #fff; }
-    input[readonly] { background-color: #e5e7eb; color: #374151; cursor: not-allowed; font-weight: 600; }
+    input[readonly], input:disabled, select:disabled { background-color: #e5e7eb; color: #374151; cursor: not-allowed; font-weight: 600; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     button { width: 100%; padding: 12px; background: #2563eb; color: #fff; border: none; border-radius: 8px; font-size: 0.98rem; font-weight: 600; cursor: pointer; margin-top: 8px; }
     button:disabled { background: #93c5fd; cursor: not-allowed; }
@@ -1231,6 +1231,13 @@
             </select>
           </div>
 
+          <div class="field" style="margin-bottom: 10px;">
+            <label class="discard-check-label" style="font-weight:600; color:#0f172a;">
+              <input type="checkbox" id="atServiceCheckbox" onchange="toggleAtServiceMode()">
+              <span>At Service</span>
+            </label>
+          </div>
+
           <div class="room-btn-row">
             <button type="button" class="btn-room-cancel" onclick="closeUpdateRoomModal()">Close</button>
             <button type="submit" id="confirmRoomUpdateBtn" class="btn-room-save">Update</button>
@@ -2131,6 +2138,23 @@
       }
     }
 
+    function toggleAtServiceMode() {
+      const isAtService = document.getElementById('atServiceCheckbox').checked;
+      const roomInput = document.getElementById('newRoomInput');
+      const campusSelect = document.getElementById('newCampusSelect');
+
+      roomInput.required = !isAtService;
+      campusSelect.required = !isAtService;
+      roomInput.disabled = isAtService;
+      campusSelect.disabled = isAtService;
+
+      if (isAtService) {
+        roomInput.value = 'At Service';
+      } else {
+        roomInput.value = '';
+      }
+    }
+
     function openUpdateRoomModal() {
       const assetNameVal = document.getElementById('assetName').value.trim();
       const brandVal = document.getElementById('brand').value.trim();
@@ -2144,6 +2168,9 @@
       document.getElementById('currentCampusDisplay').textContent = currentAssetCampus;
 
       document.getElementById('updateRoomForm').reset();
+      document.getElementById('atServiceCheckbox').checked = false;
+      toggleAtServiceMode();
+
       const banner = document.getElementById('roomResultBanner');
       banner.className = 'room-result-banner';
       banner.innerHTML = '';
@@ -2165,8 +2192,13 @@
       clearRoomTimers();
 
       const assetNameVal = document.getElementById('assetName').value.trim();
-      const newRoomVal = document.getElementById('newRoomInput').value.trim();
-      const newCampusVal = document.getElementById('newCampusSelect').value;
+      const isAtService = document.getElementById('atServiceCheckbox').checked;
+      const newRoomVal = isAtService
+        ? 'At Service'
+        : document.getElementById('newRoomInput').value.trim();
+      const newCampusVal = isAtService
+        ? (currentAssetCampus && currentAssetCampus !== 'Not assigned' && currentAssetCampus !== '-' ? currentAssetCampus : '')
+        : document.getElementById('newCampusSelect').value;
 
       const oldRoomStr = (currentAssetRoom && currentAssetRoom !== 'Not assigned' && currentAssetRoom !== '-')
         ? currentAssetRoom
